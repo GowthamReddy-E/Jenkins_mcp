@@ -6,17 +6,50 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) s
 
 ## Features (tools)
 
+28 tools. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use these
+annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all ✏️/🛑 tools.
+
+**Jobs**
 | Tool | Description |
 |------|-------------|
 | `list_jobs` | List jobs at root or inside a folder |
+| `search_jobs` | Find jobs by name across nested folders |
 | `get_job` | Job details, health, last builds, parameters |
-| `trigger_build` | Trigger a build (with optional parameters) |
-| `get_build` | Build status/result for a build number or alias (`lastBuild`, …) |
-| `get_build_log` | Console output (truncated) |
-| `stop_build` | Abort a running build |
-| `get_queue` | Items waiting in the build queue |
+| `list_job_builds` | Recent builds with result and duration |
+| `get_job_config` | The job's `config.xml` |
+| `trigger_build` ✏️ | Trigger a build (with optional parameters); returns the queue id |
+| `enable_job` ✏️ | Enable a disabled job |
+| `disable_job` 🛑 | Disable a job |
 
-Nested jobs use slash paths, e.g. `team/backend/api`.
+**Builds**
+| Tool | Description |
+|------|-------------|
+| `get_build` | Status, result, duration, causes, parameters |
+| `get_build_log` | Console output (truncated, head or tail) |
+| `search_build_log` | Regex search in the console log, with context lines |
+| `get_test_report` | JUnit summary and failed test details |
+| `get_build_changes` | SCM commits included in the build |
+| `list_build_artifacts` | Archived artifacts |
+| `get_build_artifact` | Read a text artifact |
+| `get_pipeline_stages` | Pipeline stages with status and duration (Pipeline Stage View plugin) |
+| `stop_build` 🛑 | Abort a running build |
+| `rebuild` ✏️ | Re-run a build with the same parameters |
+
+**Queue, nodes, views, system**
+| Tool | Description |
+|------|-------------|
+| `get_queue` | Items waiting in the build queue, and why |
+| `get_queue_item` | Queue item status; gives the build number once started |
+| `cancel_queue_item` 🛑 | Remove an item from the queue |
+| `list_nodes` | Agents with online status, executors and labels |
+| `get_node` | One agent's details and what it is building |
+| `list_views` | Views at the root |
+| `get_view` | Jobs in a view |
+| `get_server_info` | Jenkins version and mode; quick connectivity check |
+| `whoami` | The user the server is connected as |
+| `list_plugins` | Installed plugins and available updates (usually admin) |
+
+Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept aliases like `lastBuild`, `lastFailedBuild` and `lastSuccessfulBuild`.
 
 ## Requirements
 
@@ -56,6 +89,7 @@ cp .env.example .env   # then edit with your Jenkins details
 | `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
+| `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (recommended for production) |
 
 ## Usage
 
@@ -103,9 +137,13 @@ Jenkins_mcp/
 │   ├── config.py        # env-based settings
 │   ├── client.py        # async Jenkins REST client
 │   └── tools/           # one module per tool group
+│       ├── _common.py   # Registrar (read/write/destructive), shared helpers
 │       ├── jobs.py
 │       ├── builds.py
-│       └── queue.py
+│       ├── queue.py
+│       ├── nodes.py
+│       ├── views.py
+│       └── system.py
 ├── tests/
 ├── .github/workflows/ci.yml
 └── pyproject.toml
@@ -118,11 +156,11 @@ pytest          # run tests
 ruff check .    # lint
 ```
 
-To add a tool group: create `src/jenkins_mcp/tools/<name>.py` with a `register(mcp)` function and add it to `MODULES` in `tools/__init__.py`.
+To add a tool group: create `src/jenkins_mcp/tools/<name>.py` with a `register(t: Registrar)` function, decorate tools with `@t.read`, `@t.write` or `@t.destructive`, and add the module to `MODULES` in `tools/__init__.py`. Raise `JenkinsError` for expected failures so the message reaches the model.
 
 ## Security
 
-Your API token gives the assistant the same permissions as your Jenkins user. Use a dedicated, least-privilege account where possible. Never commit `.env`.
+Your API token gives the assistant the same permissions as your Jenkins user. Use a dedicated, least-privilege account where possible, and set `JENKINS_READ_ONLY=true` for production instances. Never commit `.env`.
 
 ## License
 

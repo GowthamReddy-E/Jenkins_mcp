@@ -1,38 +1,105 @@
-"""Job-related tools."""
+"""Job tools: browse, search, inspect, trigger, enable/disable."""
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import Context
 
 from jenkins_mcp.client import job_path
+from jenkins_mcp.tools._common import Registrar, jenkins_from, truncate
+
+JOB_FIELDS = "name,fullName,url,color,_class"
 
 
-def register(mcp: MCPServer) -> None:
-    from jenkins_mcp.tools import jenkins_from
+def _nested_tree(depth: int) -> str:
+    """tree= expression that walks folders `depth` levels deep."""
+    tree = JOB_FIELDS
+    for _ in range(depth):
+        tree = f"{JOB_FIELDS},jobs[{tree}]"
+    return f"jobs[{tree}]"
 
-    @mcp.tool()
+
+def _flatten(jobs: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for job in jobs:
+        children = job.pop("jobs", None)
+        out.append(job)
+        if children:
+            out.extend(_flatten(children))
+    return out
+
+
+def register(t: Registrar) -> None:
+    @t.read
     async def list_jobs(ctx: Context, folder: str = "") -> list[dict]:
         """List jobs at the Jenkins root, or inside a folder (e.g. 'team/backend')."""
         data = await jenkins_from(ctx).get_json(
-            job_path(folder) if folder else "/", tree="jobs[name,url,color,_class]"
+            job_path(folder) if folder else "/", tree=f"jobs[{JOB_FIELDS}]"
         )
         return data.get("jobs", [])
 
-    @mcp.tool()
+    @t.read
+    async def search_jobs(ctx: Context, query: str, max_depth: int = 4, limit: int = 50) -> list[dict]:
+        """Find jobs whose full name (including folders) contains `query` (case-insensitive).
+
+        Searches up to `max_depth` folder levels. Returned `fullName` values can be passed
+        directly to other tools.
+        """
+        data = await jenkins_from(ctx).get_json("/", tree=_nested_tree(max(0, max_depth - 1)))
+        q = query.lower()
+        hits = [j for j in _flatten(data.get("jobs", [])) if q in j.get("fullName", "").lower()]
+        return hits[:limit]
+
+    @t.read
     async def get_job(ctx: Context, name: str) -> dict:
-        """Get details for a job, including its last builds and health. Use 'folder/job' for nested jobs."""
+        """Get job details: description, health, last builds and build parameters."""
         return await jenkins_from(ctx).get_json(
             job_path(name),
-            tree="name,url,description,buildable,color,healthReport[description,score],"
-            "lastBuild[number,url],lastSuccessfulBuild[number],lastFailedBuild[number],"
-            "property[parameterDefinitions[name,type,defaultParameterValue[value]]]",
+            tree="name,fullName,url,description,buildable,color,inQueue,"
+            "healthReport[description,score],"
+            "lastBuild[number,url],lastCompletedBuild[number],lastSuccessfulBuild[number],"
+            "lastFailedBuild[number],lastStableBuild[number],"
+            "property[parameterDefinitions[name,type,description,defaultParameterValue[value],choices]]",
         )
 
-    @mcp.tool()
-    async def trigger_build(ctx: Context, name: str, parameters: dict[str, str] | None = None) -> str:
-        """Trigger a build for a job, optionally with build parameters."""
+    @t.read
+    async def list_job_builds(ctx: Context, name: str, limit: int = 10) -> list[dict]:
+        """List the most recent builds of a job with their result, duration and timestamp."""
+        data = await jenkins_from(ctx).get_json(
+            job_path(name),
+            tree=f"builds[number,result,building,timestamp,duration,url]{{0,{max(1, limit)}}}",
+        )
+        return data.get("builds", [])
+
+    @t.read
+    async def get_job_config(ctx: Context, name: str) -> str:
+        """Get the job's config.xml (needs Job/ExtendedRead or Configure permission)."""
+        return truncate(await jenkins_from(ctx).get_text(f"{job_path(name)}/config.xml"), tail=False)
+
+    @t.write
+    async def trigger_build(ctx: Context, name: str, parameters: dict[str, str] | None = None) -> dict:
+        """Trigger a build, optionally with parameters.
+
+        Returns the queue item id; pass it to get_queue_item to find the build number
+        once the build starts.
+        """
         client = jenkins_from(ctx)
         if parameters:
             resp = await client.post(f"{job_path(name)}/buildWithParameters", params=parameters)
         else:
             resp = await client.post(f"{job_path(name)}/build")
-        queue_url = resp.headers.get("Location", "")
-        return f"Build queued for '{name}'. Queue item: {queue_url or 'unknown'}"
+        location = resp.headers.get("Location", "")
+        queue_id = None
+        if "/queue/item/" in location:
+            queue_id = int(location.rstrip("/").rsplit("/", 1)[-1])
+        return {"job": name, "queued": True, "queue_id": queue_id, "queue_url": location or None}
+
+    @t.write
+    async def enable_job(ctx: Context, name: str) -> str:
+        """Enable a disabled job."""
+        await jenkins_from(ctx).post(f"{job_path(name)}/enable")
+        return f"Enabled '{name}'"
+
+    @t.destructive
+    async def disable_job(ctx: Context, name: str) -> str:
+        """Disable a job so it cannot be built until re-enabled."""
+        await jenkins_from(ctx).post(f"{job_path(name)}/disable")
+        return f"Disabled '{name}'"
+

@@ -1,10 +1,10 @@
 """Entry point: `python -m jenkins_mcp` or the `jenkins-mcp` console script."""
 
-from jenkins_mcp.server import mcp
+from jenkins_mcp.server import create_server
 
 
 def main() -> None:
-    mcp.run()  # stdio transport by default
+    create_server().run()  # stdio transport by default
 
 
 if __name__ == "__main__":
