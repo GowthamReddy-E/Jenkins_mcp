@@ -35,7 +35,7 @@ tools. Code: `src/jenkins_mcp/`. Tests: `tests/`. Default branch: `jenkins-mcp-m
 - `ruff` rules pass (line length 100).
 
 - `.github/workflows/ci.yml`: the `test` job's name/matrix is bound to required status checks;
-  renaming it blocks every PR. Dependency changes: update `pyproject.toml` ranges and `requirements.lock`.
+  renaming it blocks every PR. Dependency changes: update `pyproject.toml` ranges and `requirements-lock.txt`.
 
 ## PR conventions
 - The description follows the template: Fixes / Description / Root Cause / Test Case / Reviewers.

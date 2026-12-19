@@ -353,7 +353,7 @@ JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install -e ".[dev]" -c requirements.lock   # same versions as CI
+.venv/bin/pip install -e ".[dev]" -c requirements-lock.txt   # same versions as CI
 .venv/bin/pytest          # tests: a real MCP client talks to the server; Jenkins is mocked with respx
 .venv/bin/ruff check .    # lint
 ```
@@ -384,7 +384,7 @@ Jenkins_mcp/
 │   └── CODEOWNERS
 ├── docs/demo/              # setup animations (clone + CLI, JSON config) + their generator
 ├── .env.example
-├── requirements.lock        # exact tested dependency versions (pip constraints)
+├── requirements-lock.txt        # exact tested dependency versions (pip constraints)
 ├── CHANGELOG.md  SECURITY.md
 └── pyproject.toml
 ```

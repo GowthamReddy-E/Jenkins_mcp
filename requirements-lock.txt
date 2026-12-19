@@ -1,5 +1,5 @@
 # Exact versions CI is tested with (pip constraints file: pins only what gets installed).
-# Install: pip install -e ".[dev]" -c requirements.lock   Updated weekly by Dependabot.
+# Install: pip install -e ".[dev]" -c requirements-lock.txt   Updated weekly by Dependabot.
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0

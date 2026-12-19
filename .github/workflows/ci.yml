@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]" -c requirements.lock
+      - run: pip install -e ".[dev]" -c requirements-lock.txt
       - run: ruff check .
       - run: pytest
 
@@ -37,5 +37,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]" -c requirements.lock
+      - run: pip install -e ".[dev]" -c requirements-lock.txt
       - run: pytest
