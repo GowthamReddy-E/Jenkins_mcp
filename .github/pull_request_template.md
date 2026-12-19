@@ -1,13 +1,13 @@
-Fixes: <!-- Username / Jira ticket, e.g. Gowtham / JIRA-123 -->
+Fixes: Username / Jira ticket (e.g. Gowtham / JIRA-123)
 
 Description:
-<!-- What changes are you making, and why? -->
+What changes are you making, and why?
 
 Root Cause:
-<!-- What is the RCA? For new features, write N/A. -->
+What is the RCA? (For new features, write N/A)
 
 Test Case:
-<!-- Test case results: commands run (pytest, ruff check, manual MCP checks) and their output. -->
+Test case results: commands run (pytest, ruff check, manual MCP checks) and their output
 
 Reviewers:
-<!-- Mention reviewers, e.g. @username -->
+Mention reviewers (e.g. @GowthamReddy-E)
