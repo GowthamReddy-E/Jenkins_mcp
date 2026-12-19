@@ -35,9 +35,11 @@ def create_server(settings: Settings | None = None) -> MCPServer:
             "Tools for a Jenkins server. Jobs inside folders are addressed with slash paths, "
             "e.g. 'team/backend/api'. Build numbers also accept aliases such as 'lastBuild', "
             "'lastFailedBuild' and 'lastSuccessfulBuild'. To investigate a failure, start with "
-            "get_build, then get_test_report / get_pipeline_stages / search_build_log."
+            "get_build, then get_test_report / get_pipeline_stages / get_stage_log / "
+            "search_build_log. Tools marked destructive (approving inputs, deleting jobs, "
+            "restarting Jenkins, ...) should be confirmed with the user first."
         ),
         lifespan=lifespan,
     )
-    register_all(mcp, read_only=settings.read_only)
+    register_all(mcp, read_only=settings.read_only, toolsets=settings.toolset_list)
     return mcp

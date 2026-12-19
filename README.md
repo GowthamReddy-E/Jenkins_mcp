@@ -6,8 +6,15 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) s
 
 ## Features (tools)
 
-33 tools. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use these
-annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all ✏️/🛑 tools.
+53 tools in 9 groups. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
+these annotations to ask for confirmation.
+
+- `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (28 read-only tools remain).
+- `JENKINS_TOOLSETS=jobs,builds,pipeline` loads only the groups you need, which keeps the tool list
+  small for the model. Groups: `jobs`, `builds`, `pipeline`, `queue`, `nodes`, `views`, `system`,
+  `plugins`, `credentials`.
+
+Not included on purpose: the Groovy script console. It gives full control of the Jenkins controller.
 
 **Jobs**
 | Tool | Description |
@@ -20,6 +27,11 @@ annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all �
 | `trigger_build` ✏️ | Trigger a build (with optional parameters); returns the queue id |
 | `enable_job` ✏️ | Enable a disabled job |
 | `disable_job` 🛑 | Disable a job |
+| `create_job` ✏️ | Create a job from `config.xml` (optionally in a folder) |
+| `copy_job` ✏️ | Copy an existing job |
+| `update_job_config` 🛑 | Replace a job's `config.xml` |
+| `rename_job` 🛑 | Rename a job |
+| `delete_job` 🛑 | Permanently delete a job and its builds |
 
 **Builds**
 | Tool | Description |
@@ -35,6 +47,17 @@ annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all �
 | `stop_build` 🛑 | Abort a running build |
 | `rebuild` ✏️ | Re-run a build with the same parameters |
 
+**Pipeline & multibranch**
+| Tool | Description |
+|------|-------------|
+| `get_pending_inputs` | `input` steps a build is waiting on (e.g. "Deploy to prod?") |
+| `submit_input` 🛑 | Approve (with parameters) or abort a pending `input` |
+| `get_stage_log` | Log of a single Pipeline stage |
+| `scan_multibranch` ✏️ | "Scan Multibranch Pipeline Now" / organization folder scan |
+| `get_scan_log` | Latest branch-indexing log |
+
+Branches and PRs of a multibranch job are listed with `list_jobs(folder="<multibranch job>")`.
+
 **Queue, nodes, views, system**
 | Tool | Description |
 |------|-------------|
@@ -43,10 +66,18 @@ annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all �
 | `cancel_queue_item` 🛑 | Remove an item from the queue |
 | `list_nodes` | Agents with online status, executors and labels |
 | `get_node` | One agent's details and what it is building |
+| `take_node_offline` 🛑 | Mark an agent temporarily offline (with a reason) |
+| `bring_node_online` ✏️ | Bring an agent back online |
 | `list_views` | Views at the root |
 | `get_view` | Jobs in a view |
+| `create_view` ✏️ | Create a list view |
+| `add_job_to_view` ✏️ / `remove_job_from_view` ✏️ | Manage the jobs in a view |
+| `delete_view` 🛑 | Delete a view (jobs are kept) |
 | `get_server_info` | Jenkins version and mode; quick connectivity check |
 | `whoami` | The user the server is connected as |
+| `quiet_down` 🛑 / `cancel_quiet_down` ✏️ | Stop / resume starting new builds (maintenance) |
+| `safe_restart` 🛑 | Restart once running builds finish (e.g. after plugin installs) |
+| `list_credentials` | Credential IDs, types and descriptions, never secret values (global or per folder) |
 
 **Plugins** (most need admin permission)
 | Tool | Description |
@@ -99,6 +130,7 @@ cp .env.example .env   # then edit with your Jenkins details
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
 | `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (recommended for production) |
+| `JENKINS_TOOLSETS` | | all | Comma-separated tool groups to load, e.g. `jobs,builds,pipeline` |
 
 ## Usage
 
@@ -148,12 +180,14 @@ Jenkins_mcp/
 │   └── tools/           # one module per tool group
 │       ├── _common.py   # Registrar (read/write/destructive), shared helpers
 │       ├── jobs.py
+│       ├── pipeline.py
 │       ├── builds.py
 │       ├── queue.py
 │       ├── nodes.py
 │       ├── views.py
 │       ├── system.py
-│       └── plugins.py
+│       ├── plugins.py
+│       └── credentials.py
 ├── tests/
 ├── .github/workflows/ci.yml
 └── pyproject.toml
@@ -166,7 +200,7 @@ pytest          # run tests
 ruff check .    # lint
 ```
 
-To add a tool group: create `src/jenkins_mcp/tools/<name>.py` with a `register(t: Registrar)` function, decorate tools with `@t.read`, `@t.write` or `@t.destructive`, and add the module to `MODULES` in `tools/__init__.py`. Raise `JenkinsError` for expected failures so the message reaches the model.
+To add a tool group: create `src/jenkins_mcp/tools/<name>.py` with a `register(t: Registrar)` function, decorate tools with `@t.read`, `@t.write` or `@t.destructive`, and add the module to `TOOLSETS` in `tools/__init__.py`. Raise `JenkinsError` for expected failures so the message reaches the model.
 
 ## Security
 
