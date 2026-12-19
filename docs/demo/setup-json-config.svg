@@ -25,7 +25,7 @@
 <text x="24" y="136" class="t l15"><tspan fill="#a5d6ff">    &quot;jenkins&quot;: {</tspan></text>
 <text x="24" y="158" class="t l16"><tspan fill="#a5d6ff">      &quot;command&quot;: &quot;uvx&quot;,</tspan></text>
 <text x="24" y="180" class="t l17"><tspan fill="#a5d6ff">      &quot;args&quot;: [&quot;--from&quot;,</tspan></text>
-<text x="24" y="202" class="t l18"><tspan fill="#a5d6ff">               &quot;git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.0&quot;,</tspan></text>
+<text x="24" y="202" class="t l18"><tspan fill="#a5d6ff">               &quot;git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.1&quot;,</tspan></text>
 <text x="24" y="224" class="t l19"><tspan fill="#a5d6ff">               &quot;jenkins-mcp&quot;],</tspan></text>
 <text x="24" y="246" class="t l20"><tspan fill="#a5d6ff">      &quot;env&quot;: {</tspan></text>
 <text x="24" y="268" class="t l21"><tspan fill="#a5d6ff">        &quot;JENKINS_URL&quot;: &quot;https://jenkins.example.com&quot;,</tspan></text>
@@ -41,7 +41,7 @@
 <text x="24" y="92" class="t l31"><tspan fill="#d2a8ff"># First start downloads the server (~25 s); later starts are instant.</tspan></text>
 <text x="24" y="114" class="t l32"><tspan fill="#d2a8ff"># The same JSON works in Cursor (~/.cursor/mcp.json) and Claude Code (.mcp.json):</tspan></text>
 <text x="24" y="136" class="t l33" clip-path="url(#c33)"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">claude mcp list</tspan></text>
-<text x="24" y="158" class="t l34"><tspan fill="#3fb950">jenkins: uvx --from git+.../Jenkins_mcp.git@v0.2.0 jenkins-mcp - ✔ Connected</tspan></text>
+<text x="24" y="158" class="t l34"><tspan fill="#3fb950">jenkins: uvx --from git+.../Jenkins_mcp.git@v0.2.1 jenkins-mcp - ✔ Connected</tspan></text>
 <text x="24" y="180" class="t l35" clip-path="url(#c35)"><tspan fill="#79c0ff">&gt; </tspan><tspan fill="#e6edf3">Why did the last build of team/api fail?</tspan></text>
 <text x="24" y="202" class="t l36"><tspan fill="#79c0ff">● jenkins - analyze_build_failure (job: &quot;team/api&quot;)</tspan></text>
 <text x="24" y="224" class="t l37"><tspan fill="#e6edf3">Root cause: git fetch was rejected (&quot;Authentication failed&quot;); rotate the credential.</tspan></text>

@@ -110,6 +110,9 @@ class JenkinsClient:
     async def get(self, path: str, **kwargs: Any) -> httpx.Response:
         return await self._request("GET", path, **kwargs)
 
+    async def head(self, path: str, **kwargs: Any) -> httpx.Response:
+        return await self._request("HEAD", path, **kwargs)
+
     async def get_json(self, path: str, *, cache_ttl: float = 0, **params: Any) -> Any:
         """GET <path>/api/json. With `cache_ttl` > 0, identical requests within that many seconds
         are served from memory (the cache is cleared by any POST)."""

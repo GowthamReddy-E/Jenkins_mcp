@@ -108,6 +108,8 @@ async def test_analyze_freestyle_failure_uses_console_log():
         return_value=httpx.Response(200, json=_build_json(params={"ENV": "qa"}, commits=["abc123"])))
     respx.get(f"{J}/job/a/lastBuild/wfapi/describe").mock(return_value=httpx.Response(404))
     respx.get(f"{J}/job/a/lastBuild/testReport/api/json").mock(return_value=httpx.Response(404))
+    respx.head(f"{J}/job/a/lastBuild/logText/progressiveText").mock(
+        return_value=httpx.Response(200, headers={"X-Text-Size": str(len(FAIL_LOG))}))  # small log
     respx.get(f"{J}/job/a/lastBuild/consoleText").mock(return_value=httpx.Response(200, text=FAIL_LOG))
     out = await call("analyze_build_failure", {"job": "a"})
     assert out["result"] == "FAILURE" and out["agent"] == "agent-1" and out["duration_s"] == 34
@@ -147,7 +149,7 @@ async def test_analyze_pipeline_failure_reads_failed_stage_and_tests():
 
 @respx.mock
 async def test_compare_builds():
-    respx.get(f"{J}/job/a/lastSuccessfulBuild/api/json").mock(return_value=httpx.Response(
+    respx.get(f"{J}/job/a/lastStableBuild/api/json").mock(return_value=httpx.Response(
         200, json=_build_json(5, "SUCCESS", "agent-1", {"ENV": "qa", "V": "1"})))
     respx.get(f"{J}/job/a/lastBuild/api/json").mock(return_value=httpx.Response(
         200, json=_build_json(8, "FAILURE", "agent-2", {"ENV": "prod", "V": "1"})))
@@ -169,7 +171,7 @@ async def test_compare_builds():
 
 @respx.mock
 async def test_compare_builds_without_success():
-    respx.get(f"{J}/job/a/lastSuccessfulBuild/api/json").mock(return_value=httpx.Response(404))
+    respx.get(f"{J}/job/a/lastStableBuild/api/json").mock(return_value=httpx.Response(404))
     respx.get(f"{J}/job/a/lastBuild/api/json").mock(return_value=httpx.Response(200, json=_build_json()))
     out = await call("compare_builds", {"job": "a"})
     assert "never have succeeded" in out["message"]
@@ -261,3 +263,61 @@ async def test_presets():
 def test_unknown_toolset_lists_presets():
     with pytest.raises(ValueError, match="presets: triage, ops, all"):
         Settings(_env_file=None, url="https://x", toolsets="nope")
+
+
+# ---- big logs: only the end is downloaded ---------------------------------------------------
+
+NOTE = "\x1b[8mha:////4Ab+/x=\x1b[0m"
+
+
+def _raw_tail(lines: int) -> str:
+    """What progressiveText returns: CRLF line ends, hidden notes, a partial first line."""
+    body = "\r\n".join(f"{NOTE}[Pipeline] step {i}" for i in range(lines))
+    return "artial line from the cut\r\n" + body + "\r\nERROR: boom\r\nFinished: FAILURE\r\n"
+
+
+@respx.mock
+async def test_get_build_log_tail_downloads_only_the_end():
+    head = respx.head(f"{J}/job/a/9/logText/progressiveText").mock(
+        return_value=httpx.Response(200, headers={"X-Text-Size": "50000000"}))
+    part = respx.get(f"{J}/job/a/9/logText/progressiveText").mock(
+        return_value=httpx.Response(200, text=_raw_tail(50)))
+    full = respx.get(f"{J}/job/a/9/consoleText")
+    out = await call("get_build_log", {"job": "a", "number": "9", "max_chars": 500})
+    assert head.called and not full.called
+    assert int(part.calls.last.request.url.params["start"]) > 49_000_000
+    assert out.startswith("...[log is 50,000,000 bytes; showing the end]...")
+    assert out.endswith("ERROR: boom\nFinished: FAILURE\n")
+    assert "\x1b" not in out and "\r" not in out and "artial line" not in out
+
+
+@respx.mock
+async def test_get_build_log_falls_back_without_progressive_text():
+    respx.head(f"{J}/job/a/9/logText/progressiveText").mock(return_value=httpx.Response(404))
+    respx.get(f"{J}/job/a/9/consoleText").mock(return_value=httpx.Response(200, text="all\nof it\n"))
+    assert await call("get_build_log", {"job": "a", "number": "9"}) == "all\nof it\n"
+
+
+@respx.mock
+async def test_analyze_big_freestyle_log_scans_only_the_end():
+    respx.get(f"{J}/job/a/lastBuild/api/json").mock(return_value=httpx.Response(200, json=_build_json()))
+    respx.get(f"{J}/job/a/lastBuild/wfapi/describe").mock(return_value=httpx.Response(404))
+    respx.get(f"{J}/job/a/lastBuild/testReport/api/json").mock(return_value=httpx.Response(404))
+    respx.head(f"{J}/job/a/lastBuild/logText/progressiveText").mock(
+        return_value=httpx.Response(200, headers={"X-Text-Size": "35000000"}))
+    respx.get(f"{J}/job/a/lastBuild/logText/progressiveText").mock(
+        return_value=httpx.Response(200, text=_raw_tail(20)))
+    full = respx.get(f"{J}/job/a/lastBuild/consoleText")
+    out = await call("analyze_build_failure", {"job": "a"})
+    assert not full.called and "35,000,000-byte log" in out["log_scanned"]
+    assert [e["text"] for e in out["error_lines"]] == ["ERROR: boom"]
+
+
+@respx.mock
+async def test_compare_builds_same_build_is_reported():
+    respx.get(f"{J}/job/a/lastStableBuild/api/json").mock(
+        return_value=httpx.Response(200, json=_build_json(19, "SUCCESS")))
+    respx.get(f"{J}/job/a/lastBuild/api/json").mock(
+        return_value=httpx.Response(200, json=_build_json(19, "SUCCESS")))
+    out = await call("compare_builds", {"job": "a"})
+    assert "same build (#19)" in out["message"]

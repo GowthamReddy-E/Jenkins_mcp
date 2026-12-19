@@ -3,6 +3,21 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-19
+
+### Fixed
+- `compare_builds` compared a build with itself when the latest build was UNSTABLE (Jenkins counts
+  UNSTABLE as "successful"). The default "good" build is now `lastStableBuild`, and comparing a build
+  with itself returns a clear message.
+- `get_build_log` (tail) downloads only the end of big logs: 10.9 s → 1.2 s on a 35 MB log. Hidden
+  console annotations are removed and CRLF is normalized. Falls back to the full log when needed.
+- `analyze_build_failure` scans only the last ~200k characters of big freestyle logs, and no longer
+  lists Jenkins' closing `Finished: FAILURE` line as an error line.
+
+### Changed
+- Dependabot updates `requirements-lock.txt` (renamed from `requirements.lock`); the PR-title
+  workflow only uses filled-in `Fixes:` lines and skips bot PRs. (#21)
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
@@ -35,5 +50,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 - Initial project structure and 7 basic tools (jobs, builds, queue). (#1)
 
+[0.2.1]: https://github.com/GowthamReddy-E/Jenkins_mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/GowthamReddy-E/Jenkins_mcp/compare/a07eb95...v0.2.0
 [0.1.0]: https://github.com/GowthamReddy-E/Jenkins_mcp/commit/a07eb95

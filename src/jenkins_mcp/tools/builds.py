@@ -4,12 +4,33 @@ import re
 
 from mcp.server.mcpserver import Context
 
-from jenkins_mcp.client import JenkinsError, job_path
+from jenkins_mcp.client import JenkinsClient, JenkinsError, job_path
 from jenkins_mcp.tools._common import MAX_TEXT_CHARS, Registrar, jenkins_from, truncate
 
 
 def _build(job: str, number: str | int) -> str:
     return f"{job_path(job)}/{number}"
+
+
+# Hidden console annotations in the raw log ("ESC[8mha:<base64>ESC[0m"); consoleText strips them.
+_CONSOLE_NOTE_RX = re.compile(r"\x1b\[8mha:.*?\x1b\[0m", re.DOTALL)
+
+
+async def log_tail(client: JenkinsClient, build: str, max_chars: int) -> tuple[str, int] | None:
+    """Last part of a build log without downloading all of it (big logs can be tens of MB).
+    Returns (text, total_log_bytes), or None when the log is small or Jenkins can't serve a
+    partial log, in which case the caller should fetch consoleText instead."""
+    try:
+        head = await client.head(f"{build}/logText/progressiveText", params={"start": 0})
+        size = int(head.headers.get("X-Text-Size") or 0)
+    except (JenkinsError, ValueError):
+        return None
+    window = max_chars * 3 + 65_536  # raw bytes include hidden annotations, so read extra
+    if size <= window:
+        return None
+    resp = await client.get(f"{build}/logText/progressiveText", params={"start": size - window})
+    text = _CONSOLE_NOTE_RX.sub("", resp.text).replace("\r\n", "\n")
+    return text.split("\n", 1)[-1], size  # drop the partial first line
 
 
 def register(t: Registrar) -> None:
@@ -32,9 +53,16 @@ def register(t: Registrar) -> None:
         ctx: Context, job: str, number: str = "lastBuild", tail: bool = True,
         max_chars: int = MAX_TEXT_CHARS,
     ) -> str:
-        """Get a build's console log, truncated to `max_chars` (end of the log by default)."""
-        text = await jenkins_from(ctx).get_text(f"{_build(job, number)}/consoleText")
-        return truncate(text, max_chars, tail)
+        """Get a build's console log, truncated to `max_chars` (end of the log by default).
+        For the end of big logs only the needed part is downloaded."""
+        client = jenkins_from(ctx)
+        build = _build(job, number)
+        if tail:
+            part = await log_tail(client, build, max_chars)
+            if part is not None:
+                text, size = part
+                return f"...[log is {size:,} bytes; showing the end]...\n" + text[-max_chars:]
+        return truncate(await client.get_text(f"{build}/consoleText"), max_chars, tail)
 
     @t.read
     async def search_build_log(

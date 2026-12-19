@@ -11,6 +11,7 @@ from mcp.server.mcpserver import Context
 from jenkins_mcp.client import JenkinsClient, JenkinsError, job_path
 from jenkins_mcp.tools._common import Registrar, gather_limited, jenkins_from
 from jenkins_mcp.tools._common import wait_for_build as wait_until_done
+from jenkins_mcp.tools.builds import log_tail
 from jenkins_mcp.tools.jobs import job_tree
 from jenkins_mcp.tools.pipeline import stage_log_text
 
@@ -27,8 +28,10 @@ _BUILD_TREE = (
     f"changeSet[{_CHANGE_ITEMS}],changeSets[{_CHANGE_ITEMS}]"
 )
 _FAILED_STATES = ("FAILED", "UNSTABLE", "ABORTED", "NOT_EXECUTED")
-# Header lines added by stage_log_text ("Stage: Test [FAILED]", "--- sh [FAILED]"), not log output
-_STAGE_HEADER_RX = re.compile(r"^(Stage: .*|--- .*) \[[A-Z_]+\]$")
+ANALYZE_LOG_CHARS = 200_000  # end of the console log scanned for freestyle failures
+# Lines that look like errors but carry no information: headers added by stage_log_text
+# ("Stage: Test [FAILED]", "--- sh [FAILED]") and Jenkins' closing "Finished: FAILURE" line.
+_STAGE_HEADER_RX = re.compile(r"^(Stage: .*|--- .*) \[[A-Z_]+\]$|^Finished: [A-Z_]+$")
 
 
 def _params(build: dict) -> dict[str, Any]:
@@ -128,7 +131,12 @@ def register(t: Registrar) -> None:
             out["failed_stage"] = {"id": failed_stage["id"], "name": failed_stage.get("name"),
                                    "error": (failed_stage.get("error") or {}).get("message")}
         else:
-            text = await client.get_text(f"{build_path}/consoleText")
+            part = await log_tail(client, build_path, ANALYZE_LOG_CHARS)
+            if part is not None:
+                text, size = part
+                out["log_scanned"] = f"last {len(text):,} chars of a {size:,}-byte log"
+            else:
+                text = await client.get_text(f"{build_path}/consoleText")
         lines = text.splitlines()
         out["log_lines"] = len(lines)
         out["error_lines"] = error_lines(text, max_error_lines)
@@ -139,9 +147,10 @@ def register(t: Registrar) -> None:
 
     @t.read
     async def compare_builds(
-        ctx: Context, job: str, good: str = "lastSuccessfulBuild", bad: str = "lastBuild"
+        ctx: Context, job: str, good: str = "lastStableBuild", bad: str = "lastBuild"
     ) -> dict:
-        """"What changed?" Compare a good build with a bad one (defaults: last success vs. latest):
+        """"What changed?" Compare a good build with a bad one (defaults: last fully successful
+        build, i.e. 'lastStableBuild', vs. latest; Jenkins counts UNSTABLE as 'successful'):
         parameter changes, agent and duration change, commits in the builds between them, and
         tests that newly fail. Use after analyze_build_failure to find the trigger of a regression."""
         client = jenkins_from(ctx)
@@ -154,6 +163,9 @@ def register(t: Registrar) -> None:
             return {"job": job, "message": f"No '{good}' build to compare with "
                     "(the job may never have succeeded)."}
         gn, bn = g["number"], b["number"]
+        if gn == bn:
+            return {"job": job, "message": f"'{good}' and '{bad}' are the same build (#{gn}); "
+                    "pass explicit build numbers to compare, e.g. good='41', bad='42'."}
         lo, hi = min(gn, bn), max(gn, bn)
         history, g_tests, b_tests = await gather_limited([
             client.get_json(jp, tree=f"builds[number,result,changeSet[{_CHANGE_ITEMS}],"
