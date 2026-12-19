@@ -1,0 +1,50 @@
+name: PR title update
+
+# Sets the PR title to "<first line of PR description> --> <original title>".
+# Example: "Fixes: Gowtham --> feat: support public and internal Jenkins"
+#
+# pull_request_target is used so it also works for PRs from forks. It is safe here:
+# the workflow never checks out or runs PR code, it only reads the PR text through the API.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  update-title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const SEP = " --> ";
+            const pr = context.payload.pull_request;
+
+            // First non-empty line of the description, ignoring HTML comments.
+            const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+            const firstLine = body.split(/\r?\n/).map(l => l.trim()).find(l => l) || "";
+
+            // Skip if empty, still the template hint, or a bare "Fixes:".
+            if (!firstLine || /Username \/ Jira ticket/i.test(firstLine) || /^Fixes:\s*$/i.test(firstLine)) {
+              core.info(`No usable first line ("${firstLine}"); leaving title unchanged.`);
+              return;
+            }
+
+            // Strip any prefix added earlier so re-runs replace it instead of stacking.
+            const idx = pr.title.indexOf(SEP);
+            const original = (idx >= 0 ? pr.title.slice(idx + SEP.length) : pr.title).trim();
+            const newTitle = `${firstLine}${SEP}${original}`;
+
+            if (newTitle === pr.title) {
+              core.info("Title already up to date.");
+              return;
+            }
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              title: newTitle,
+            });
+            core.info(`Title updated: ${newTitle}`);
