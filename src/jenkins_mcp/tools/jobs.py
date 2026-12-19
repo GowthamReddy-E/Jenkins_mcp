@@ -1,8 +1,10 @@
 """Job tools: browse, search, inspect, trigger, enable/disable."""
 
+import re
+
 from mcp.server.mcpserver import Context
 
-from jenkins_mcp.client import job_path
+from jenkins_mcp.client import JenkinsError, job_path
 from jenkins_mcp.tools._common import Registrar, jenkins_from, truncate
 
 JOB_FIELDS = "name,fullName,url,color,_class"
@@ -24,6 +26,29 @@ def _flatten(jobs: list[dict]) -> list[dict]:
         if children:
             out.extend(_flatten(children))
     return out
+
+
+def _check_new_name(name: str) -> str:
+    if not name or "/" in name or name.strip() != name:
+        raise JenkinsError(
+            f"Invalid job name {name!r}: no '/', no leading/trailing spaces. "
+            "Use the `folder` argument to create inside a folder."
+        )
+    return name
+
+
+_XML = {"Content-Type": "application/xml"}
+
+# Some Jenkins setups (e.g. CloudBees CI) reject expensive job fields with:
+# "... request with fields [color, healthReport, lastBuild, ...] is not supported"
+_BLOCKED_FIELDS_RX = re.compile(r"request with fields \[([^\]]*)\] is not supported")
+
+JOB_DETAIL_FIELDS = [
+    "name", "fullName", "url", "description", "buildable", "color", "inQueue",
+    "healthReport[description,score]", "lastBuild[number,url]", "lastCompletedBuild[number]",
+    "lastSuccessfulBuild[number]", "lastFailedBuild[number]", "lastStableBuild[number]",
+    "property[parameterDefinitions[name,type,description,defaultParameterValue[value],choices]]",
+]
 
 
 def register(t: Registrar) -> None:
@@ -50,14 +75,26 @@ def register(t: Registrar) -> None:
     @t.read
     async def get_job(ctx: Context, name: str) -> dict:
         """Get job details: description, health, last builds and build parameters."""
-        return await jenkins_from(ctx).get_json(
-            job_path(name),
-            tree="name,fullName,url,description,buildable,color,inQueue,"
-            "healthReport[description,score],"
-            "lastBuild[number,url],lastCompletedBuild[number],lastSuccessfulBuild[number],"
-            "lastFailedBuild[number],lastStableBuild[number],"
-            "property[parameterDefinitions[name,type,description,defaultParameterValue[value],choices]]",
+        client = jenkins_from(ctx)
+        path = job_path(name)
+        try:
+            return await client.get_json(path, tree=",".join(JOB_DETAIL_FIELDS))
+        except JenkinsError as e:
+            m = _BLOCKED_FIELDS_RX.search(e.body) if e.status == 400 else None
+            if not m:
+                raise
+            blocked = {f.strip() for f in m.group(1).split(",")}
+        fields = [f for f in JOB_DETAIL_FIELDS if f.split("[", 1)[0] not in blocked]
+        data = await client.get_json(path, tree=",".join(fields))
+        if "lastBuild" in blocked:  # the build endpoint itself is still allowed
+            try:
+                data["lastBuild"] = await client.get_json(f"{path}/lastBuild", tree="number,url")
+            except JenkinsError:
+                data["lastBuild"] = None
+        data["unavailable_fields"] = sorted(
+            {f.split("[", 1)[0] for f in JOB_DETAIL_FIELDS} & blocked - {"lastBuild"}
         )
+        return data
 
     @t.read
     async def list_job_builds(ctx: Context, name: str, limit: int = 10) -> list[dict]:
@@ -103,3 +140,47 @@ def register(t: Registrar) -> None:
         await jenkins_from(ctx).post(f"{job_path(name)}/disable")
         return f"Disabled '{name}'"
 
+
+    @t.write
+    async def create_job(ctx: Context, name: str, config_xml: str, folder: str = "") -> str:
+        """Create a job from a config.xml (tip: copy one from get_job_config and adapt it).
+        Use `folder` to create it inside a folder."""
+        await jenkins_from(ctx).post(
+            f"{job_path(folder)}/createItem", params={"name": _check_new_name(name)},
+            content=config_xml.encode(), headers=_XML,
+        )
+        return f"Created '{folder + '/' if folder else ''}{name}'"
+
+    @t.write
+    async def copy_job(ctx: Context, source: str, new_name: str, folder: str = "") -> str:
+        """Copy an existing job (full name, e.g. 'team/api') to a new job, optionally in
+        another folder. Jenkins may refuse to build an API-made copy until its configuration
+        is saved once; if so, pass get_job_config's output to update_job_config."""
+        await jenkins_from(ctx).post(
+            f"{job_path(folder)}/createItem",
+            params={"name": _check_new_name(new_name), "mode": "copy", "from": "/" + source.strip("/")},
+        )
+        return f"Copied '{source}' to '{folder + '/' if folder else ''}{new_name}'"
+
+    @t.destructive
+    async def update_job_config(ctx: Context, name: str, config_xml: str) -> str:
+        """Replace a job's config.xml. Overwrites the current configuration: fetch it with
+        get_job_config first and change only what is needed."""
+        await jenkins_from(ctx).post(
+            f"{job_path(name)}/config.xml", content=config_xml.encode(), headers=_XML
+        )
+        return f"Updated configuration of '{name}'"
+
+    @t.destructive
+    async def rename_job(ctx: Context, name: str, new_name: str) -> str:
+        """Rename a job (stays in the same folder). Other jobs referencing it by name may break."""
+        await jenkins_from(ctx).post(
+            f"{job_path(name)}/confirmRename", params={"newName": _check_new_name(new_name)}
+        )
+        return f"Renamed '{name}' to '{new_name}'"
+
+    @t.destructive
+    async def delete_job(ctx: Context, name: str) -> str:
+        """Permanently delete a job (or folder) and all its builds. Cannot be undone."""
+        await jenkins_from(ctx).post(f"{job_path(name)}/doDelete")
+        return f"Deleted '{name}'"
