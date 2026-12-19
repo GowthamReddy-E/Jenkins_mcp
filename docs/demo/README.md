@@ -6,6 +6,7 @@ The animated walkthroughs in the main README are generated, not recorded:
 |------|-------|
 | `setup-clone-cli.svg` | Option A: clone, install, create token, `claude mcp add`, ask a question |
 | `setup-json-config.svg` | Option B: install uv, create token, paste the JSON config (`uvx`), restart and check |
+| `setup-write-access.svg` | Turning on write access: precautions, register without read-only, approval prompt, audit log, undo |
 
 ```bash
 python docs/demo/make_setup_demo.py     # regenerate all demos after editing the scenes

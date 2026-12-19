@@ -106,10 +106,52 @@ JSON_SCENES = [
     ]),
 ]
 
+WRITE_SCENES = [
+    ("1/4  Decide what to enable (read-only is the safe default)", [
+        ("note", "# Without JENKINS_READ_ONLY=true, tools that CHANGE Jenkins are loaded too:"),
+        ("note", "#   trigger / stop / rebuild, approve inputs, delete jobs, plugins, restart, ..."),
+        ("warn", "# Precautions:"),
+        ("warn", "#   - use a least-privilege Jenkins user (it can only do what that user can do)"),
+        ("warn", "#   - load only what you need: JENKINS_TOOLSETS=insights,access = 2 change tools"),
+        ("warn", "#   - never 'always allow' destructive tools; read each request before approving"),
+        ("warn", "#   - keep production read-only; use write mode on a test instance or folder first"),
+    ]),
+    ("2/4  Register with write access (example: only RBAC group members)", [
+        ("cmd", "claude mcp remove jenkins --scope user"),
+        ("cmd", "claude mcp add jenkins --scope user \\"),
+        ("cont", "    -e JENKINS_URL=https://jenkins.example.com \\"),
+        ("cont", "    -e JENKINS_USERNAME=your-username \\"),
+        ("cont", "    -e JENKINS_API_TOKEN=your-api-token \\"),
+        ("cont", "    -e JENKINS_TOOLSETS=insights,access \\"),
+        ("cont", '    -- "$(pwd)/.venv/bin/jenkins-mcp"'),
+        ("dim", "# note: no JENKINS_READ_ONLY=true"),
+        ("cmd", "claude mcp list"),
+        ("ok", "jenkins: ~/Jenkins_mcp/.venv/bin/jenkins-mcp - ✔ Connected"),
+    ]),
+    ("3/4  Claude asks before it changes anything", [
+        ("cmd", "claude"),
+        ("ask", "Add user jdoe to the team-builders group in folder team"),
+        ("tool", "● jenkins - add_group_member (group: \"team-builders\", member: \"jdoe\", folder: \"team\")"),
+        ("warn", "  Allow this tool call?   1. Yes   2. No"),
+        ("cmd2", "  > 1. Yes"),
+        ("ok", "  ⎿  changed: true, roles_granted: [\"builder\"] (verified by re-reading the group)"),
+        ("cmd2", "Added jdoe to team-builders; they now have the builder role in folder team."),
+    ]),
+    ("4/4  Check the audit log (and undo if needed)", [
+        ("cmd", "tail -1 ~/.jenkins-mcp/audit.jsonl"),
+        ("out", '{"ts": "2026-12-20T10:15:02+00:00", "tool": "add_group_member", "user": "your-username",'),
+        ("out", ' "args": {"group": "team-builders", "member": "jdoe", "folder": "team"}, "outcome": "ok", ...}'),
+        ("dim", ""),
+        ("note", "# Undo: ask \"Remove jdoe from team-builders in folder team\" (remove_group_member)."),
+        ("note", "# Back to safe mode: re-register with -e JENKINS_READ_ONLY=true"),
+    ]),
+]
+
 # file stem -> (window title, scenes)
 DEMOS = {
     "setup-clone-cli": ("Jenkins MCP: clone + claude mcp add", CLONE_SCENES),
     "setup-json-config": ("Jenkins MCP: JSON config, no clone (uvx)", JSON_SCENES),
+    "setup-write-access": ("Jenkins MCP: turning on write access (without read-only)", WRITE_SCENES),
 }
 
 

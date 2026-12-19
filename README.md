@@ -10,8 +10,9 @@ investigate failed builds (logs, tests, pipeline stages), approve pipeline input
 the queue, manage plugins and RBAC group members, and more. It offers **61 tools**, **3 ready-made prompts**, and a
 **read-only mode** for production.
 
-> **Status:** v0.3.0 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
-> 2.516 controller; full automated test suite on Linux, macOS and Windows against a mocked Jenkins.
+> **Status:** v0.3.0 ([changelog](CHANGELOG.md)). All read-only tools are tested against a live CloudBees CI
+> 2.516 controller. Tools that change Jenkins are tested against a mocked Jenkins only (see
+> [Turning on write access](#turning-on-write-access-without-read-only)). The test suite runs on Linux, macOS and Windows.
 
 ## Setup: two ways
 
@@ -93,6 +94,61 @@ claude mcp list        # jenkins: ... ✔ Connected
 
 Then start a new session and ask, for example: *"Why did the last build of team/api fail?"*
 
+### Turning on write access (without read-only)
+
+<p align="center">
+  <img src="docs/demo/setup-write-access.svg" alt="Animated walkthrough: precautions, register without read-only, Claude asks before a change, check the audit log" width="900">
+</p>
+
+Both setups above use `JENKINS_READ_ONLY=true`, the safe default. Without it, the server also loads
+tools that **change Jenkins** (✏️/🛑 in the [tool tables](#tools)): triggering and stopping builds,
+approving pipeline inputs, deleting jobs, installing plugins, restarting, changing RBAC group members, ...
+
+| `JENKINS_TOOLSETS` (with read-only off) | Tools | Can change Jenkins |
+|---|---|---|
+| `insights,access`: only manage RBAC group members | 8 | **2** (`add_group_member`, `remove_group_member`) |
+| `insights,builds,pipeline,queue`: run, stop, approve builds; no job edits | 22 | 5 |
+| `triage` (includes `jobs`, so also `delete_job`, `update_job_config`, ...) | 35 | 13 |
+| *(not set)*, i.e. everything except `access` | 57 | 25 |
+| `all,access` | 61 | 27 |
+| any, **with `JENKINS_READ_ONLY=true`** | | **0** |
+
+**Precautions before you turn it on**
+
+1. **Use a least-privilege Jenkins account.** The assistant can do exactly what that user can do,
+   no more. A dedicated account with only the needed folder permissions limits the blast radius.
+2. **Load only what you need** with `JENKINS_TOOLSETS` (table above). Prefer the narrow combinations
+   over `triage` or "everything".
+3. **Keep production read-only** where you can. Try write mode on a test Jenkins, or a folder you
+   own, first. A separate entry works well, e.g. `jenkins-prod` (read-only) next to `jenkins-test`
+   (write); see [Multiple Jenkins instances](#multiple-jenkins-instances).
+4. **Read every request before approving it.** MCP clients ask before running a tool. Don't
+   choose "always allow" for 🛑 tools such as `delete_job`, `submit_input`, `install_plugin`,
+   `safe_restart` or `add_group_member`.
+5. **Check the audit log:** every change is recorded in `~/.jenkins-mcp/audit.jsonl`
+   (`tail -f ~/.jenkins-mcp/audit.jsonl`), with secrets masked.
+6. **Know the undo:** `remove_group_member` reverses `add_group_member`, `enable_job` reverses
+   `disable_job`, `cancel_quiet_down` reverses `quiet_down`. **`delete_job` and
+   `update_job_config` can't be undone** (save `get_job_config` first).
+7. **Never paste tokens into a chat** or commit them. Use one token per tool, so you can revoke
+   them one by one.
+
+**How to turn it on**
+
+- **Option A (Claude Code):** register again without `-e JENKINS_READ_ONLY=true`:
+  ```bash
+  claude mcp remove jenkins --scope user
+  claude mcp add jenkins --scope user \
+    -e JENKINS_URL=https://jenkins.example.com \
+    -e JENKINS_USERNAME=your-username \
+    -e JENKINS_API_TOKEN=your-api-token \
+    -e JENKINS_TOOLSETS=insights,access \
+    -- "$(pwd)/.venv/bin/jenkins-mcp"
+  ```
+- **Option B (JSON config):** in the `env` block, delete the `"JENKINS_READ_ONLY": "true"` line
+  (or set it to `"false"`), add e.g. `"JENKINS_TOOLSETS": "insights,access"`, and restart the client.
+- **To go back to safe mode:** add `JENKINS_READ_ONLY=true` again.
+
 ### Example questions
 
 - "Show the Jenkins version and list the top-level jobs."
@@ -103,6 +159,7 @@ Then start a new session and ask, for example: *"Why did the last build of team/
 - "Trigger team/api with ENV=qa and tell me if it passes." *(needs full access)*
 - "Is any pipeline waiting for approval?" *(approving needs full access)*
 - "Which agents are offline, and how busy are the executors?"
+- "Who is in the team-builders group? Add jdoe to it." *(the second part needs `access` and write access)*
 - "Which plugins have updates available?"
 
 ## Tools
@@ -110,7 +167,8 @@ Then start a new session and ask, for example: *"Why did the last build of team/
 61 tools in 11 groups (57 loaded by default; `access` is opt-in). ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
 these annotations to ask for confirmation.
 
-- `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (32 read-only tools remain).
+- `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (32 read-only tools remain, 34 with `access`).
+  To turn write tools on, see [Turning on write access](#turning-on-write-access-without-read-only).
 - `JENKINS_TOOLSETS` loads only what you need, which keeps the tool list small for the model:
   presets `triage` (insights, jobs, builds, pipeline, queue), `ops` (insights, jobs, queue, nodes,
   system, plugins), `all`; or groups `insights`, `jobs`, `builds`, `pipeline`, `queue`, `nodes`,
@@ -294,7 +352,7 @@ claude mcp add jenkins --scope user \
 - `claude mcp list` / `claude mcp get jenkins` show the connection status. Inside a session, `/mcp`
   lists the tools.
 - **To change settings** (new token, full access): `claude mcp remove jenkins --scope user`, then
-  run `add` again. Drop `-e JENKINS_READ_ONLY=true` for full access.
+  run `add` again. For write access, read [Turning on write access](#turning-on-write-access-without-read-only) first.
 
 ### Claude Desktop, Cursor and other clients
 
@@ -340,9 +398,9 @@ JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
 | "Cannot reach Jenkins ... check that your VPN is connected" | Connect the VPN, and check that the URL opens in your browser |
 | "TLS certificate ... is not trusted" | Install your company CA in the OS trust store, or set `JENKINS_CA_BUNDLE`. `JENKINS_VERIFY_SSL=false` only as a last resort |
 | `401` | Wrong username or token, or the token was revoked. Create a new API token |
-| `403` | Your Jenkins user lacks that permission (e.g. plugins and credentials need admin) |
+| `403` | Your Jenkins user lacks that permission (e.g. plugins, credentials and RBAC group changes need admin / group-management rights) |
 | `404` | Job or build not found. Nested jobs use `folder/job`, e.g. `team/backend/api` |
-| A tool is missing | `JENKINS_READ_ONLY=true` or `JENKINS_TOOLSETS` hides it; check `/mcp` |
+| A tool is missing | `JENKINS_READ_ONLY=true` or `JENKINS_TOOLSETS` hides it (`access` must be named explicitly); check `/mcp` |
 | `get_job` shows `unavailable_fields` | Your controller blocks those fields (common on CloudBees CI); everything else still works |
 
 ## Security
@@ -398,7 +456,7 @@ Jenkins_mcp/
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
 │   ├── pull_request_template.md
 │   └── CODEOWNERS
-├── docs/demo/              # setup animations (clone + CLI, JSON config) + their generator
+├── docs/demo/              # setup animations (clone + CLI, JSON config, write access) + generator
 ├── .env.example
 ├── requirements-lock.txt        # exact tested dependency versions (pip constraints)
 ├── CHANGELOG.md  SECURITY.md

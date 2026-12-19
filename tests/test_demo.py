@@ -32,6 +32,9 @@ def test_demo_svg_is_up_to_date_and_valid(demo):
     ("setup-clone-cli", ["git clone", "claude mcp add jenkins --scope user", "claude mcp list"]),
     ("setup-json-config", ["brew install uv", '"command": "uvx"', "Jenkins_mcp.git@v0.3.0",
                            '"mcpServers"', "claude_desktop_config.json"]),
+    ("setup-write-access", ["Precautions", "least-privilege", "JENKINS_TOOLSETS=insights,access",
+                            "no JENKINS_READ_ONLY=true", "Allow this tool call?", "audit.jsonl",
+                            "JENKINS_READ_ONLY=true"]),
 ])
 def test_demo_covers_all_steps_with_placeholders_only(demo, must_show):
     text = GEN.build(demo)
