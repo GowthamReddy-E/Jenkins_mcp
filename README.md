@@ -1,10 +1,51 @@
 # Jenkins MCP Server
 
-An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets AI assistants (Claude Desktop, Claude Code, Cursor, etc.) talk to **Jenkins**: list jobs, trigger builds, read console logs, and more.
+[![CI](https://github.com/GowthamReddy-E/Jenkins_mcp/actions/workflows/ci.yml/badge.svg?branch=jenkins-mcp-main)](https://github.com/GowthamReddy-E/Jenkins_mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
-> Status: **early development (v0.1.0)**
+An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets AI
+assistants (Claude Code, Claude Desktop, Cursor and others) work with **Jenkins**: find jobs,
+investigate failed builds (logs, tests, pipeline stages), approve pipeline inputs, check agents and
+the queue, manage plugins, and more. It offers **53 tools**, and a **read-only mode** for production.
 
-## Features (tools)
+> **Status:** v0.1.0. Tested against a live CloudBees CI 2.516 controller (read-only tools)
+> and with an automated test suite against a mocked Jenkins.
+
+## Quick start
+
+```bash
+# 1. Install (needs Python 3.10+; on macOS: brew install python@3.12)
+git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git
+cd Jenkins_mcp
+python3.12 -m venv .venv
+.venv/bin/pip install -e .
+
+# 2. Register with Claude Code (read-only to start)
+claude mcp add jenkins --scope user \
+  -e JENKINS_URL=https://jenkins.example.com \
+  -e JENKINS_USERNAME=your-username \
+  -e JENKINS_API_TOKEN=your-api-token \
+  -e JENKINS_READ_ONLY=true \
+  -- "$(pwd)/.venv/bin/jenkins-mcp"
+
+# 3. Check it
+claude mcp list        # jenkins: ... ✔ Connected
+```
+
+Then start a new Claude Code session and ask, for example: *"Why did the last build of team/api fail?"*
+
+### Example questions
+
+- "Show the Jenkins version and list the top-level jobs."
+- "Find jobs with 'deploy' in the name and show their last 5 results."
+- "Why did build #315 of ASA/Build/publish fail? Check the stages and search the log for errors."
+- "Which tests failed in the last build of team/api?"
+- "Is any pipeline waiting for approval?" *(approving needs full access)*
+- "Which agents are offline, and how busy are the executors?"
+- "Which plugins have updates available?"
+
+## Tools
 
 53 tools in 9 groups. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
 these annotations to ask for confirmation.
@@ -93,8 +134,11 @@ Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept alias
 
 ## Requirements
 
-- Python **3.10+**
-- A Jenkins user + [API token](https://www.jenkins.io/doc/book/using/using-credentials/) (`<JENKINS_URL>/user/<you>/configure` → *API Token*), **or** nothing at all for a public Jenkins that allows anonymous read access
+- Python **3.10+**. macOS ships 3.9 as `python3`; install a newer one with `brew install python@3.12`.
+- A Jenkins **username + API token**: in Jenkins, open your user → **Security** → **API Token** →
+  **Add new token**. On older Jenkins it's under **Configure**. A public Jenkins that allows anonymous
+  read access needs no credentials.
+- Network access to Jenkins from your machine (connect the VPN for internal servers).
 
 ## Supported Jenkins setups
 
@@ -102,41 +146,52 @@ Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept alias
 |-------|-----|
 | Public Jenkins (anonymous read) | Set only `JENKINS_URL` |
 | Self-hosted / cloud Jenkins | `JENKINS_URL` + username + API token |
-| CloudBees CI | Use the **controller** URL (e.g. `https://cb.example.com/my-controller`), not Operations Center |
+| CloudBees CI | Use the **controller** URL (e.g. `https://cb.example.com/my-controller`), not Operations Center. Fields some controllers block (`color`, `healthReport`, ...) are skipped automatically and listed in `unavailable_fields` |
 | Internal Jenkins behind VPN | Connect the VPN first. Company CAs in your OS trust store are used automatically; otherwise set `JENKINS_CA_BUNDLE` |
 | Behind a corporate HTTP proxy | Set `HTTPS_PROXY` (picked up automatically) |
 
-The server runs locally on your machine, so it can reach anything your machine can reach.
-Cloud-hosted MCP connectors cannot reach VPN-only servers.
-
-## Installation
-
-```bash
-git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git
-cd Jenkins_mcp
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env   # then edit with your Jenkins details
-```
+The server runs **locally** on your machine (started by your MCP client), so it can reach anything
+your machine can reach. Cloud-hosted MCP connectors cannot reach VPN-only servers.
 
 ## Configuration
 
+All settings are environment variables. Set them in your MCP client config, or in a `.env` file in
+the directory the server is started from (copy `.env.example`).
+
 | Env var | Required | Default | Description |
 |---------|----------|---------|-------------|
-| `JENKINS_URL` | ✅ | – | Base URL, e.g. `https://jenkins.example.com` |
+| `JENKINS_URL` | ✅ | – | Base URL, e.g. `https://jenkins.example.com` (include any path prefix, e.g. `/jenkins/team`) |
 | `JENKINS_USERNAME` | ⚠️ | – | Jenkins username. Set together with the token, or omit both for anonymous |
-| `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token |
+| `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token (not your password) |
+| `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (**recommended for production**) |
+| `JENKINS_TOOLSETS` | | all | Comma-separated tool groups to load, e.g. `jobs,builds,pipeline` |
 | `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
-| `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (recommended for production) |
-| `JENKINS_TOOLSETS` | | all | Comma-separated tool groups to load, e.g. `jobs,builds,pipeline` |
 
-## Usage
+## Setup in MCP clients
 
-### Claude Desktop / any MCP client
+### Claude Code
 
-Add to your MCP client config (e.g. `claude_desktop_config.json`):
+```bash
+claude mcp add jenkins --scope user \
+  -e JENKINS_URL=https://jenkins.example.com \
+  -e JENKINS_USERNAME=your-username \
+  -e JENKINS_API_TOKEN=your-api-token \
+  -e JENKINS_READ_ONLY=true \
+  -- /absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp
+```
+
+- `--scope user` makes it available in every project. Without it, it's only for the current folder.
+- `claude mcp list` / `claude mcp get jenkins` show the connection status. Inside a session, `/mcp`
+  lists the tools.
+- **To change settings** (new token, full access): `claude mcp remove jenkins --scope user`, then
+  run `add` again. Drop `-e JENKINS_READ_ONLY=true` for full access.
+
+### Claude Desktop, Cursor and other clients
+
+Add to the client's MCP config. For Claude Desktop on macOS that's
+`~/Library/Application Support/Claude/claude_desktop_config.json`. Restart the app afterwards.
 
 ```json
 {
@@ -146,65 +201,116 @@ Add to your MCP client config (e.g. `claude_desktop_config.json`):
       "env": {
         "JENKINS_URL": "https://jenkins.example.com",
         "JENKINS_USERNAME": "your-username",
-        "JENKINS_API_TOKEN": "your-api-token"
+        "JENKINS_API_TOKEN": "your-api-token",
+        "JENKINS_READ_ONLY": "true"
       }
     }
   }
 }
 ```
 
-### Claude Code
+### Multiple Jenkins instances
 
-```bash
-claude mcp add jenkins \
-  -e JENKINS_URL=https://jenkins.example.com \
-  -e JENKINS_USERNAME=you -e JENKINS_API_TOKEN=xxx \
-  -- /absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp
+Add one entry per instance, each with a **unique name** and its own values. For example, prod read-only
+and dev with full access:
+
+```json
+{
+  "mcpServers": {
+    "jenkins-prod": {
+      "command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp",
+      "env": { "JENKINS_URL": "https://jenkins-prod.example.com", "JENKINS_USERNAME": "me",
+               "JENKINS_API_TOKEN": "prod-token", "JENKINS_READ_ONLY": "true" }
+    },
+    "jenkins-dev": {
+      "command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp",
+      "env": { "JENKINS_URL": "https://jenkins-dev.example.com", "JENKINS_USERNAME": "me",
+               "JENKINS_API_TOKEN": "dev-token" }
+    }
+  }
+}
 ```
+
+Both offer the same tool names, so mention the instance in your question ("on jenkins-dev, ...").
 
 ### Debug with MCP Inspector
 
 ```bash
-npx @modelcontextprotocol/inspector .venv/bin/jenkins-mcp
+JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
+  npx @modelcontextprotocol/inspector .venv/bin/jenkins-mcp
 ```
 
-## Project structure
+## Troubleshooting
 
-```
-Jenkins_mcp/
-├── src/jenkins_mcp/
-│   ├── __main__.py      # entry point (jenkins-mcp command)
-│   ├── server.py        # MCPServer app + lifespan (shared HTTP client)
-│   ├── config.py        # env-based settings
-│   ├── client.py        # async Jenkins REST client
-│   └── tools/           # one module per tool group
-│       ├── _common.py   # Registrar (read/write/destructive), shared helpers
-│       ├── jobs.py
-│       ├── pipeline.py
-│       ├── builds.py
-│       ├── queue.py
-│       ├── nodes.py
-│       ├── views.py
-│       ├── system.py
-│       ├── plugins.py
-│       └── credentials.py
-├── tests/
-├── .github/workflows/ci.yml
-└── pyproject.toml
-```
+| Symptom | Fix |
+|---------|-----|
+| `claude mcp list` shows **Failed** | Run `.venv/bin/jenkins-mcp` with the same env vars in a terminal to see the error. Usually a missing `JENKINS_URL`, or only one of username/token set |
+| "Cannot reach Jenkins ... check that your VPN is connected" | Connect the VPN, and check that the URL opens in your browser |
+| "TLS certificate ... is not trusted" | Install your company CA in the OS trust store, or set `JENKINS_CA_BUNDLE`. `JENKINS_VERIFY_SSL=false` only as a last resort |
+| `401` | Wrong username or token, or the token was revoked. Create a new API token |
+| `403` | Your Jenkins user lacks that permission (e.g. plugins and credentials need admin) |
+| `404` | Job or build not found. Nested jobs use `folder/job`, e.g. `team/backend/api` |
+| A tool is missing | `JENKINS_READ_ONLY=true` or `JENKINS_TOOLSETS` hides it; check `/mcp` |
+| `get_job` shows `unavailable_fields` | Your controller blocks those fields (common on CloudBees CI); everything else still works |
+
+## Security
+
+- The API token gives the assistant **the same permissions as your Jenkins user**. Use a dedicated,
+  least-privilege account where possible, and `JENKINS_READ_ONLY=true` for production.
+- Tools are annotated read / write (✏️) / destructive (🛑), and the server asks the model to confirm
+  destructive actions with you.
+- `list_credentials` returns IDs and descriptions only; Jenkins never exposes secret values through
+  the API. The Groovy script console is not available.
+- Secrets live in your MCP client config (e.g. `~/.claude.json`) or `.env`, never in the repo.
+  `.env` is git-ignored, and `.env.example` must contain placeholders only. If a token is ever
+  committed, **revoke it in Jenkins**: rewriting git history doesn't remove it from GitHub.
 
 ## Development
 
 ```bash
-pytest          # run tests
-ruff check .    # lint
+python3.12 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest          # tests: a real MCP client talks to the server; Jenkins is mocked with respx
+.venv/bin/ruff check .    # lint
 ```
 
-To add a tool group: create `src/jenkins_mcp/tools/<name>.py` with a `register(t: Registrar)` function, decorate tools with `@t.read`, `@t.write` or `@t.destructive`, and add the module to `TOOLSETS` in `tools/__init__.py`. Raise `JenkinsError` for expected failures so the message reaches the model.
+### Project structure
 
-## Security
+```
+Jenkins_mcp/
+├── src/jenkins_mcp/
+│   ├── __main__.py          # entry point (`jenkins-mcp` command, stdio)
+│   ├── server.py            # create_server(): MCPServer, lifespan, instructions
+│   ├── config.py            # settings from JENKINS_* env vars / .env
+│   ├── client.py            # async Jenkins REST client, TLS, friendly errors
+│   └── tools/               # one module per toolset
+│       ├── _common.py       # Registrar (@t.read / @t.write / @t.destructive), helpers
+│       ├── jobs.py          builds.py      pipeline.py
+│       ├── queue.py         nodes.py       views.py
+│       └── system.py        plugins.py     credentials.py
+├── tests/                   # test_client.py, test_config.py, test_tools.py
+├── .github/
+│   ├── workflows/ci.yml     # ruff + pytest on Python 3.10–3.12
+│   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
+│   ├── pull_request_template.md
+│   └── CODEOWNERS
+├── .env.example
+└── pyproject.toml
+```
 
-Your API token gives the assistant the same permissions as your Jenkins user. Use a dedicated, least-privilege account where possible, and set `JENKINS_READ_ONLY=true` for production instances. Never commit `.env`.
+### Adding tools
+
+Create `src/jenkins_mcp/tools/<name>.py` with a `register(t: Registrar)` function, decorate each tool
+with `@t.read`, `@t.write` or `@t.destructive`, and add the module to `TOOLSETS` in
+`tools/__init__.py`. Raise `JenkinsError` for expected failures, so the message reaches the model
+(other exceptions are reduced to a generic error). Add a test in `tests/test_tools.py`.
+
+### Contributing
+
+Branch from `jenkins-mcp-main` and open a PR into it. Fill in every section of the
+[PR template](.github/pull_request_template.md) (Fixes, Description, Root Cause, Test Case,
+Reviewers). The first line of the description is added to the PR title automatically,
+e.g. `Fixes: JIRA-123 --> feat: ...`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
