@@ -21,7 +21,20 @@ Nested jobs use slash paths, e.g. `team/backend/api`.
 ## Requirements
 
 - Python **3.10+**
-- A Jenkins user + [API token](https://www.jenkins.io/doc/book/using/using-credentials/) (`<JENKINS_URL>/user/<you>/configure` → *API Token*)
+- A Jenkins user + [API token](https://www.jenkins.io/doc/book/using/using-credentials/) (`<JENKINS_URL>/user/<you>/configure` → *API Token*), **or** nothing at all for a public Jenkins that allows anonymous read access
+
+## Supported Jenkins setups
+
+| Setup | How |
+|-------|-----|
+| Public Jenkins (anonymous read) | Set only `JENKINS_URL` |
+| Self-hosted / cloud Jenkins | `JENKINS_URL` + username + API token |
+| CloudBees CI | Use the **controller** URL (e.g. `https://cb.example.com/my-controller`), not Operations Center |
+| Internal Jenkins behind VPN | Connect the VPN first. Company CAs in your OS trust store are used automatically; otherwise set `JENKINS_CA_BUNDLE` |
+| Behind a corporate HTTP proxy | Set `HTTPS_PROXY` (picked up automatically) |
+
+The server runs locally on your machine, so it can reach anything your machine can reach.
+Cloud-hosted MCP connectors cannot reach VPN-only servers.
 
 ## Installation
 
@@ -38,9 +51,10 @@ cp .env.example .env   # then edit with your Jenkins details
 | Env var | Required | Default | Description |
 |---------|----------|---------|-------------|
 | `JENKINS_URL` | ✅ | – | Base URL, e.g. `https://jenkins.example.com` |
-| `JENKINS_USERNAME` | ✅ | – | Jenkins username |
-| `JENKINS_API_TOKEN` | ✅ | – | Jenkins API token |
-| `JENKINS_VERIFY_SSL` | | `true` | Verify TLS certificates |
+| `JENKINS_USERNAME` | ⚠️ | – | Jenkins username. Set together with the token, or omit both for anonymous |
+| `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token |
+| `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
+| `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
 
 ## Usage

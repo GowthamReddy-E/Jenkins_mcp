@@ -1,8 +1,9 @@
 """Configuration loaded from environment variables (or a .env file)."""
 
 from functools import lru_cache
+from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,10 +11,30 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="JENKINS_", env_file=".env", extra="ignore")
 
     url: str
-    username: str
-    api_token: SecretStr
+    # Leave both unset for anonymous access (public Jenkins with read access for everyone).
+    username: str | None = None
+    api_token: SecretStr | None = None
+    # TLS: by default the operating system's trust store is used, so company CAs
+    # installed by IT (macOS Keychain, Windows cert store, Linux CA bundle) are trusted.
     verify_ssl: bool = True
+    ca_bundle: Path | None = None  # optional extra PEM file, e.g. your company's root CA
     timeout: float = 30.0
+
+    @model_validator(mode="after")
+    def _check(self) -> "Settings":
+        if bool(self.username) != bool(self.api_token and self.api_token.get_secret_value()):
+            raise ValueError(
+                "Set both JENKINS_USERNAME and JENKINS_API_TOKEN, or neither (anonymous access)."
+            )
+        if self.ca_bundle is not None and not self.ca_bundle.is_file():
+            raise ValueError(f"JENKINS_CA_BUNDLE file not found: {self.ca_bundle}")
+        return self
+
+    @property
+    def auth(self) -> tuple[str, str] | None:
+        if self.username and self.api_token:
+            return (self.username, self.api_token.get_secret_value())
+        return None
 
 
 @lru_cache
