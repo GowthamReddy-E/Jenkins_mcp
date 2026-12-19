@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Empty = all. Groups: insights, jobs, builds, pipeline, queue, nodes, views, system,
     # plugins, credentials. Presets: triage, ops, all.
     toolsets: str = ""
+    # Audit log (JSON lines) of every tool call that changes Jenkins. "off" disables the file
+    # (entries still go to the server log on stderr).
+    audit_log: str = "~/.jenkins-mcp/audit.jsonl"
 
     @model_validator(mode="after")
     def _check(self) -> "Settings":

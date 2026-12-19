@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from mcp.server.mcpserver import MCPServer
 
 from jenkins_mcp import __version__
+from jenkins_mcp.audit import AuditLog
 from jenkins_mcp.client import JenkinsClient
 from jenkins_mcp.config import Settings, get_settings
 from jenkins_mcp.prompts import register_prompts
@@ -45,7 +46,8 @@ def create_server(settings: Settings | None = None) -> MCPServer:
         lifespan=lifespan,
     )
     toolsets = settings.toolset_list
-    register_all(mcp, read_only=settings.read_only, toolsets=toolsets)
+    audit = AuditLog(settings.audit_log, settings.url, settings.username)
+    register_all(mcp, read_only=settings.read_only, toolsets=toolsets, audit=audit)
     if not toolsets or "insights" in toolsets:  # the prompts rely on the insight tools
         register_prompts(mcp)
     return mcp

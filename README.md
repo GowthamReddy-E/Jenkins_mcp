@@ -10,8 +10,8 @@ investigate failed builds (logs, tests, pipeline stages), approve pipeline input
 the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prompts**, and a
 **read-only mode** for production.
 
-> **Status:** v0.1.0. Tested against a live CloudBees CI 2.516 controller (read-only tools)
-> and with an automated test suite against a mocked Jenkins.
+> **Status:** v0.2.0 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
+> 2.516 controller; full automated test suite on Linux, macOS and Windows against a mocked Jenkins.
 
 ## Quick start
 
@@ -205,6 +205,7 @@ the directory the server is started from (copy `.env.example`).
 | `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token (not your password) |
 | `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (**recommended for production**) |
 | `JENKINS_TOOLSETS` | | all | Tool groups and/or presets to load, e.g. `triage` or `jobs,builds` |
+| `JENKINS_AUDIT_LOG` | | `~/.jenkins-mcp/audit.jsonl` | Audit log of every tool call that changes Jenkins; `off` keeps it only in the server log |
 | `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
@@ -299,17 +300,22 @@ JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
   least-privilege account where possible, and `JENKINS_READ_ONLY=true` for production.
 - Tools are annotated read / write (✏️) / destructive (🛑), and the server asks the model to confirm
   destructive actions with you.
+- **Audit log:** every ✏️/🛑 call is appended to `~/.jenkins-mcp/audit.jsonl` (mode 0600) and to the
+  server log: time, tool, Jenkins URL, user, arguments (values of password/token/secret-like keys
+  masked, long values such as `config_xml` stored only as length + hash), outcome and duration.
+  For example, `tail -f ~/.jenkins-mcp/audit.jsonl` shows what Claude changed.
 - `list_credentials` returns IDs and descriptions only; Jenkins never exposes secret values through
   the API. The Groovy script console is not available.
 - Secrets live in your MCP client config (e.g. `~/.claude.json`) or `.env`, never in the repo.
   `.env` is git-ignored, and `.env.example` must contain placeholders only. If a token is ever
   committed, **revoke it in Jenkins**: rewriting git history doesn't remove it from GitHub.
+- Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
 
 ## Development
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev]" -c requirements.lock   # same versions as CI
 .venv/bin/pytest          # tests: a real MCP client talks to the server; Jenkins is mocked with respx
 .venv/bin/ruff check .    # lint
 ```
@@ -324,20 +330,24 @@ Jenkins_mcp/
 │   ├── config.py            # settings from JENKINS_* env vars / .env
 │   ├── client.py            # async Jenkins REST client, TLS, cache, friendly errors
 │   ├── prompts.py           # MCP prompts (slash commands)
+│   ├── audit.py             # audit log for write/destructive tools
 │   └── tools/               # one module per toolset
 │       ├── _common.py       # Registrar, compact output, gather_limited, wait_for_build
 │       ├── insights.py      # one-call analysis tools
 │       ├── jobs.py          builds.py      pipeline.py
 │       ├── queue.py         nodes.py       views.py
 │       └── system.py        plugins.py     credentials.py
-├── tests/                   # test_client.py, test_config.py, test_tools.py, test_efficiency.py, test_demo.py
+├── tests/                   # client, config, tools, efficiency, audit, demo
 ├── .github/
-│   ├── workflows/ci.yml     # ruff + pytest on Python 3.10–3.12
+│   ├── workflows/ci.yml     # ruff + pytest: Linux 3.10–3.12, macOS, Windows
+│   ├── dependabot.yml       # weekly dependency + Actions updates
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
 │   ├── pull_request_template.md
 │   └── CODEOWNERS
 ├── docs/demo/              # setup animation (setup-demo.svg) + its generator
 ├── .env.example
+├── requirements.lock        # exact tested dependency versions (pip constraints)
+├── CHANGELOG.md  SECURITY.md
 └── pyproject.toml
 ```
 

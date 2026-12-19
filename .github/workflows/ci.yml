@@ -5,7 +5,12 @@ on:
     branches: [jenkins-mcp-main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  # Required status checks are bound to these job names: "test (3.10)", "test (3.11)", "test (3.12)".
+  # Don't rename this job or add matrix keys to it; add new jobs instead.
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -16,6 +21,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev]" -c requirements.lock
       - run: ruff check .
+      - run: pytest
+
+  test-os:
+    name: test-os (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" -c requirements.lock
       - run: pytest

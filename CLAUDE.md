@@ -4,7 +4,7 @@ Python 3.10+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) expos
 API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 
 ## Commands
-- Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"`
+- Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" -c requirements.lock`
 - Test: `.venv/bin/pytest -q`. Lint: `.venv/bin/ruff check .`
 - Run (stdio): `.venv/bin/jenkins-mcp` (reads `JENKINS_*` env vars or `.env`)
 
@@ -28,5 +28,10 @@ API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 - **Secrets:** `.env.example` holds placeholders only; never commit `.env`. Review
   `git diff --staged` before committing; never use a blind `git add -A` when `.env*` files changed.
 - No Groovy script console tool.
+- Write/destructive tools are audited automatically (`audit.py`). Tests must never write to the real
+  `~/.jenkins-mcp` (`tests/conftest.py` redirects `JENKINS_AUDIT_LOG`).
+- CI job `test` is bound to required checks `test (3.10|3.11|3.12)`: never rename it or add matrix
+  keys; add new jobs instead. Bump the version in both `pyproject.toml` and `__init__.py`, and add a
+  CHANGELOG entry.
 - Commits: conventional (`feat:`, `fix:`, `docs:` ...); body sections Description / Root Cause /
   Test Case, then `Fixes: <user or Jira>`. PRs into `jenkins-mcp-main` use the PR template.
