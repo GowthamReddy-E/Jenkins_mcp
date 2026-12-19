@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/GowthamReddy-E/Jenkins_mcp/actions/workflows/ci.yml/badge.svg?branch=jenkins-mcp-main)](https://github.com/GowthamReddy-E/Jenkins_mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets AI
 assistants (Claude Code, Claude Desktop, Cursor and others) work with **Jenkins**: find jobs,
@@ -20,7 +20,7 @@ the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prom
 </p>
 
 ```bash
-# 1. Install (needs Python 3.10+; on macOS: brew install python@3.12)
+# 1. Install (needs Python 3.11+; on macOS: brew install python@3.12)
 git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git
 cd Jenkins_mcp
 python3.12 -m venv .venv
@@ -174,7 +174,8 @@ CloudBees CI controller (read-only, median of 3 runs):
 
 ## Requirements
 
-- Python **3.10+**. macOS ships 3.9 as `python3`; install a newer one with `brew install python@3.12`.
+- Python **3.11+** (the MCP SDK requires it). macOS ships 3.9 as `python3`; install a newer one with
+  `brew install python@3.12`.
 - A Jenkins **username + API token**: in Jenkins, open your user → **Security** → **API Token** →
   **Add new token**. On older Jenkins it's under **Configure**. A public Jenkins that allows anonymous
   read access needs no credentials.
@@ -339,7 +340,7 @@ Jenkins_mcp/
 │       └── system.py        plugins.py     credentials.py
 ├── tests/                   # client, config, tools, efficiency, audit, demo
 ├── .github/
-│   ├── workflows/ci.yml     # ruff + pytest: Linux 3.10–3.12, macOS, Windows
+│   ├── workflows/ci.yml     # ruff + pytest: Linux 3.11–3.13, macOS, Windows
 │   ├── dependabot.yml       # weekly dependency + Actions updates
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
 │   ├── pull_request_template.md

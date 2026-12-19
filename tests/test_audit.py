@@ -2,9 +2,9 @@
 
 import json
 import os
-import re
 import stat
 import sys
+import tomllib
 from pathlib import Path
 
 import httpx
@@ -75,6 +75,5 @@ def test_audit_file_is_private(tmp_path):
 
 
 def test_versions_in_sync():
-    # regex, not tomllib: tomllib needs Python 3.11+ and CI also runs 3.10
-    text = (Path(__file__).parents[1] / "pyproject.toml").read_text()
-    assert re.search(r'^version = "([^"]+)"', text, re.MULTILINE).group(1) == __version__
+    pyproject = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    assert pyproject["project"]["version"] == __version__

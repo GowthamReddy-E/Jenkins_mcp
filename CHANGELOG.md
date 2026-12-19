@@ -17,8 +17,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Compact tool output, 60s cache for job trees and plugin lists, parallel requests. Measured
   −57% response size and −32% tokens per "why did it fail?" question. (#9)
 - Animated setup walkthrough in the README. (#10)
-- CI on Linux (Python 3.10–3.12) plus macOS and Windows; Dependabot; `requirements.lock`;
+- CI on Linux (Python 3.11–3.13) plus macOS and Windows; Dependabot; `requirements.lock`;
   `SECURITY.md`; Copilot review instructions; PR template; PR-title workflow. (#3, #8)
+
+### Changed
+- **Python 3.11+ is required** (was 3.10+): MCP SDK 2.4 requires 3.11, and Python 3.10 reached
+  end-of-life in October 2026. CI now tests 3.11–3.13 on Linux, plus macOS and Windows.
 
 ### Fixed
 - `get_job` on CloudBees CI controllers that block some job fields (falls back, lists

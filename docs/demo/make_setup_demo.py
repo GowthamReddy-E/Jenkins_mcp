@@ -25,7 +25,7 @@ COLORS = {"cmd": "#e6edf3", "prompt": "#3fb950", "out": "#8b949e", "ok": "#3fb95
 # Each scene: (title, [(kind, text), ...]). kind "cmd" is typed after a "$ " prompt; "ask" is typed
 # after "> "; everything else appears as output.
 SCENES = [
-    ("1/4  Install (Python 3.10+)", [
+    ("1/4  Install (Python 3.11+)", [
         ("cmd", "git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git"),
         ("cmd", "cd Jenkins_mcp"),
         ("cmd", "python3.12 -m venv .venv"),

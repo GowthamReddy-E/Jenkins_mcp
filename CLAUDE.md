@@ -1,6 +1,6 @@
 # Jenkins MCP server
 
-Python 3.10+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) exposing the Jenkins REST
+Python 3.11+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) exposing the Jenkins REST
 API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 
 ## Commands
@@ -30,7 +30,7 @@ API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 - No Groovy script console tool.
 - Write/destructive tools are audited automatically (`audit.py`). Tests must never write to the real
   `~/.jenkins-mcp` (`tests/conftest.py` redirects `JENKINS_AUDIT_LOG`).
-- CI job `test` is bound to required checks `test (3.10|3.11|3.12)`: never rename it or add matrix
+- CI job `test` is bound to required checks `test (3.11|3.12|3.13)`: never rename it or add matrix
   keys; add new jobs instead. Bump the version in both `pyproject.toml` and `__init__.py`, and add a
   CHANGELOG entry.
 - Commits: conventional (`feat:`, `fix:`, `docs:` ...); body sections Description / Root Cause /

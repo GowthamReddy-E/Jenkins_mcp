@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  # Required status checks are bound to these job names: "test (3.10)", "test (3.11)", "test (3.12)".
+  # Required status checks are bound to these job names: "test (3.11)", "test (3.12)", "test (3.13)".
   # Don't rename this job or add matrix keys to it; add new jobs instead.
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

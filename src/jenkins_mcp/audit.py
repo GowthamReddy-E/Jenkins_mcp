@@ -50,7 +50,7 @@ class AuditLog:
     def record(self, tool: str, args: dict[str, Any], *, outcome: str, duration_ms: int,
                error: str | None = None) -> dict:
         entry = {
-            "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "ts": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
             "tool": tool, "jenkins": self.jenkins_url, "user": self.user,
             "args": redact(args), "outcome": outcome, "duration_ms": duration_ms,
         }

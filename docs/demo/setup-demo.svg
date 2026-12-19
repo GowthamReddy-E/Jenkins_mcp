@@ -7,7 +7,7 @@
 <circle cx="22" cy="18" r="6" fill="#ff5f57"/><circle cx="42" cy="18" r="6" fill="#febc2e"/><circle cx="62" cy="18" r="6" fill="#28c840"/>
 <text x="450.0" y="23" text-anchor="middle" class="t" fill="#8b949e" style="font-size:13px">Jenkins MCP: setup in 4 steps</text>
 <rect x="0" y="476" width="900" height="44" fill="#161b22"/><rect x="0" y="476" width="900" height="1" fill="#30363d"/>
-<text x="450.0" y="498" text-anchor="middle" class="t title">1/4  Install (Python 3.10+)</text>
+<text x="450.0" y="498" text-anchor="middle" class="t title">1/4  Install (Python 3.11+)</text>
 <text x="24" y="70" class="t l1" clip-path="url(#c1)"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git</tspan></text>
 <text x="24" y="92" class="t l2" clip-path="url(#c2)"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">cd Jenkins_mcp</tspan></text>
 <text x="24" y="114" class="t l3" clip-path="url(#c3)"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">python3.12 -m venv .venv</tspan></text>
