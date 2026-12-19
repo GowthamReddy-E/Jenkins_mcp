@@ -1,4 +1,4 @@
-"""Server-level tools: version/info, current user, plugins."""
+"""Server-level tools: version/info, current user."""
 
 from mcp.server.mcpserver import Context
 
@@ -19,12 +19,3 @@ def register(t: Registrar) -> None:
     async def whoami(ctx: Context) -> dict:
         """Show which Jenkins user the server is connected as, and its authorities."""
         return await jenkins_from(ctx).get_json("/whoAmI")
-
-    @t.read
-    async def list_plugins(ctx: Context, only_updates: bool = False) -> list[dict]:
-        """List installed plugins with versions (usually needs admin permission)."""
-        data = await jenkins_from(ctx).get_json(
-            "/pluginManager", tree="plugins[shortName,longName,version,active,enabled,hasUpdate]"
-        )
-        plugins = data.get("plugins", [])
-        return [p for p in plugins if p.get("hasUpdate")] if only_updates else plugins

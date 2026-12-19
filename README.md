@@ -6,7 +6,7 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) s
 
 ## Features (tools)
 
-28 tools. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use these
+33 tools. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use these
 annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all ✏️/🛑 tools.
 
 **Jobs**
@@ -47,7 +47,16 @@ annotations to ask for confirmation. Set `JENKINS_READ_ONLY=true` to hide all �
 | `get_view` | Jobs in a view |
 | `get_server_info` | Jenkins version and mode; quick connectivity check |
 | `whoami` | The user the server is connected as |
-| `list_plugins` | Installed plugins and available updates (usually admin) |
+
+**Plugins** (most need admin permission)
+| Tool | Description |
+|------|-------------|
+| `list_plugins` | Installed plugins; filter by name or to those with updates |
+| `get_plugin` | Version, state, dependencies, and which plugins depend on it |
+| `get_plugin_install_status` | Progress of installs/updates; whether a restart is required |
+| `install_plugin` 🛑 | Install or update a plugin (and its dependencies) |
+| `enable_plugin` ✏️ | Enable a disabled plugin (applies after restart) |
+| `disable_plugin` 🛑 | Disable a plugin (applies after restart) |
 
 Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept aliases like `lastBuild`, `lastFailedBuild` and `lastSuccessfulBuild`.
 
@@ -143,7 +152,8 @@ Jenkins_mcp/
 │       ├── queue.py
 │       ├── nodes.py
 │       ├── views.py
-│       └── system.py
+│       ├── system.py
+│       └── plugins.py
 ├── tests/
 ├── .github/workflows/ci.yml
 └── pyproject.toml
