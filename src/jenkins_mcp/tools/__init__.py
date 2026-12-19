@@ -4,6 +4,7 @@ from mcp.server.mcpserver import MCPServer
 
 from jenkins_mcp.audit import AuditLog
 from jenkins_mcp.tools import (
+    access,
     builds,
     credentials,
     insights,
@@ -29,14 +30,19 @@ TOOLSETS = {
     "system": system,
     "plugins": plugins,
     "credentials": credentials,
+    "access": access,
 }
+
+# Toolsets that are only loaded when named explicitly in JENKINS_TOOLSETS (e.g. "triage,access"):
+# managing who has access is too sensitive to come with the default set.
+OPT_IN = {"access"}
 
 
 # Presets usable in JENKINS_TOOLSETS (can be mixed with group names)
 PRESETS = {
     "triage": ["insights", "jobs", "builds", "pipeline", "queue"],
     "ops": ["insights", "jobs", "queue", "nodes", "system", "plugins"],
-    "all": list(TOOLSETS),
+    "all": [name for name in TOOLSETS if name not in OPT_IN],
 }
 
 
@@ -56,5 +62,5 @@ def register_all(
 ) -> None:
     t = Registrar(mcp, read_only, audit)
     for name, module in TOOLSETS.items():
-        if not toolsets or name in toolsets:
+        if (name in toolsets) if toolsets else (name not in OPT_IN):
             module.register(t)

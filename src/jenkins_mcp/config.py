@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     # are not registered at all. Recommended for production instances.
     read_only: bool = False
     # Comma-separated tool groups and/or presets to load, e.g. "triage" or "jobs,builds".
-    # Empty = all. Groups: insights, jobs, builds, pipeline, queue, nodes, views, system,
-    # plugins, credentials. Presets: triage, ops, all.
+    # Empty = all except opt-in groups. Groups: insights, jobs, builds, pipeline, queue, nodes,
+    # views, system, plugins, credentials, access (opt-in). Presets: triage, ops, all (no opt-ins).
     toolsets: str = ""
     # Audit log (JSON lines) of every tool call that changes Jenkins. "off" disables the file
     # (entries still go to the server log on stderr).

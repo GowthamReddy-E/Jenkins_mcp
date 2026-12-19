@@ -30,7 +30,7 @@ def test_demo_svg_is_up_to_date_and_valid(demo):
 
 @pytest.mark.parametrize("demo,must_show", [
     ("setup-clone-cli", ["git clone", "claude mcp add jenkins --scope user", "claude mcp list"]),
-    ("setup-json-config", ["brew install uv", '"command": "uvx"', "Jenkins_mcp.git@v0.2.1",
+    ("setup-json-config", ["brew install uv", '"command": "uvx"', "Jenkins_mcp.git@v0.3.0",
                            '"mcpServers"', "claude_desktop_config.json"]),
 ])
 def test_demo_covers_all_steps_with_placeholders_only(demo, must_show):
