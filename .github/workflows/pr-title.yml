@@ -1,6 +1,7 @@
 name: PR title update
 
-# Sets the PR title to "<first line of PR description> --> <original title>".
+# Sets the PR title to "<first line of PR description> --> <original title>" when that first line is
+# a filled-in "Fixes: ..." line from the PR template. Bot PRs are skipped.
 # Example: "Fixes: Gowtham --> feat: support public and internal Jenkins"
 #
 # Uses the `pull_request` trigger. GitHub blocks `pull_request_target` on public repos by default.
@@ -23,12 +24,18 @@ jobs:
             const SEP = " --> ";
             const pr = context.payload.pull_request;
 
+            // Bots (Dependabot, ...) write their own titles and descriptions: leave them alone.
+            if (pr.user.type === "Bot") {
+              core.info(`PR by bot ${pr.user.login}; leaving title unchanged.`);
+              return;
+            }
+
             // First non-empty line of the description, ignoring HTML comments.
             const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
             const firstLine = body.split(/\r?\n/).map(l => l.trim()).find(l => l) || "";
 
-            // Skip if empty, still the template hint, or a bare "Fixes:".
-            if (!firstLine || /Username \/ Jira ticket/i.test(firstLine) || /^Fixes:\s*$/i.test(firstLine)) {
+            // Only a filled-in "Fixes: ..." line (the PR template's first line) becomes the prefix.
+            if (!/^Fixes:\s*\S/i.test(firstLine) || /Username \/ Jira ticket/i.test(firstLine)) {
               core.info(`No usable first line ("${firstLine}"); leaving title unchanged.`);
               return;
             }

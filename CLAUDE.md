@@ -4,7 +4,7 @@ Python 3.11+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) expos
 API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 
 ## Commands
-- Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" -c requirements.lock`
+- Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" -c requirements-lock.txt`
 - Test: `.venv/bin/pytest -q`. Lint: `.venv/bin/ruff check .`
 - Run (stdio): `.venv/bin/jenkins-mcp` (reads `JENKINS_*` env vars or `.env`)
 

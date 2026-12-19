@@ -17,7 +17,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Compact tool output, 60s cache for job trees and plugin lists, parallel requests. Measured
   −57% response size and −32% tokens per "why did it fail?" question. (#9)
 - Animated setup walkthrough in the README. (#10)
-- CI on Linux (Python 3.11–3.13) plus macOS and Windows; Dependabot; `requirements.lock`;
+- CI on Linux (Python 3.11–3.13) plus macOS and Windows; Dependabot; `requirements-lock.txt`;
   `SECURITY.md`; Copilot review instructions; PR template; PR-title workflow. (#3, #8)
 
 ### Changed
