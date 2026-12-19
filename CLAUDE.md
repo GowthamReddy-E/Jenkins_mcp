@@ -1,7 +1,7 @@
 # Jenkins MCP server
 
 Python 3.11+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) exposing the Jenkins REST
-API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
+API as 61 tools (4 opt-in) plus 3 prompts. Default branch: `jenkins-mcp-main`.
 
 ## Commands
 - Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" -c requirements-lock.txt`
@@ -24,7 +24,8 @@ API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 - Bound outputs (`truncate`, limits), use `tree=` to fetch only needed fields, validate identifiers
   that go into URLs or XML. Fan out with `gather_limited`, never one request per item in a loop.
   Cache only reads (`get_json(..., cache_ttl=...)`); any POST clears the cache.
-- Every new tool: test in `tests/test_tools.py` + row in the README tool tables (with ✏️/🛑).
+- Every new tool: a test, plus its name in the README "What it can do" table (read column, or the
+  write column with ✏️/🛑).
 - **Secrets:** `.env.example` holds placeholders only; never commit `.env`. Review
   `git diff --staged` before committing; never use a blind `git add -A` when `.env*` files changed.
 - No Groovy script console tool. `access` (RBAC membership) stays opt-in (`OPT_IN`) and only edits
