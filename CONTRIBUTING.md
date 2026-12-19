@@ -11,3 +11,10 @@ Thanks for helping improve Jenkins MCP!
    description is added to the PR title automatically, e.g. `Fixes: JIRA-123 --> feat: ...`
 
 Please open an issue first for large changes.
+
+## Automated review
+
+Every PR gets an automatic GitHub Copilot review that follows
+[.github/copilot-instructions.md](.github/copilot-instructions.md), plus path-specific rules in
+[.github/instructions/](.github/instructions/). Claude Code uses [CLAUDE.md](CLAUDE.md). Keep these
+files up to date when project conventions change.

@@ -1,0 +1,28 @@
+# Jenkins MCP server
+
+Python 3.10+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) exposing the Jenkins REST
+API as 53 tools. Default branch: `jenkins-mcp-main`.
+
+## Commands
+- Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"`
+- Test: `.venv/bin/pytest -q`. Lint: `.venv/bin/ruff check .`
+- Run (stdio): `.venv/bin/jenkins-mcp` (reads `JENKINS_*` env vars or `.env`)
+
+## Layout
+- `src/jenkins_mcp/server.py`: `create_server(settings)`; `config.py`: settings;
+  `client.py`: `JenkinsClient`, `JenkinsError`, `job_path()`
+- `src/jenkins_mcp/tools/<group>.py`: `register(t: Registrar)`, tools decorated with
+  `@t.read` / `@t.write` / `@t.destructive`; groups listed in `tools/__init__.py` `TOOLSETS`
+- `tests/test_tools.py`: end-to-end tests through `mcp.Client`, Jenkins mocked with `respx`
+
+## Rules
+- Pick the decorator by effect: anything that changes Jenkins is write or destructive (read-only
+  mode relies on it). Raise `JenkinsError` for expected failures so the model sees the message.
+- Bound outputs (`truncate`, limits), use `tree=` to fetch only needed fields, validate identifiers
+  that go into URLs or XML.
+- Every new tool: test in `tests/test_tools.py` + row in the README tool tables (with ✏️/🛑).
+- **Secrets:** `.env.example` holds placeholders only; never commit `.env`. Review
+  `git diff --staged` before committing; never use a blind `git add -A` when `.env*` files changed.
+- No Groovy script console tool.
+- Commits: conventional (`feat:`, `fix:`, `docs:` ...); body sections Description / Root Cause /
+  Test Case, then `Fixes: <user or Jira>`. PRs into `jenkins-mcp-main` use the PR template.
