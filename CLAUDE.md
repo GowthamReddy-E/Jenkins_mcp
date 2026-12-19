@@ -1,7 +1,7 @@
 # Jenkins MCP server
 
 Python 3.10+ MCP server (MCP SDK v2 `MCPServer`, httpx, pydantic-settings) exposing the Jenkins REST
-API as 53 tools. Default branch: `jenkins-mcp-main`.
+API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 
 ## Commands
 - Setup: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"`
@@ -12,14 +12,18 @@ API as 53 tools. Default branch: `jenkins-mcp-main`.
 - `src/jenkins_mcp/server.py`: `create_server(settings)`; `config.py`: settings;
   `client.py`: `JenkinsClient`, `JenkinsError`, `job_path()`
 - `src/jenkins_mcp/tools/<group>.py`: `register(t: Registrar)`, tools decorated with
-  `@t.read` / `@t.write` / `@t.destructive`; groups listed in `tools/__init__.py` `TOOLSETS`
+  `@t.read` / `@t.write` / `@t.destructive`; groups and presets in `tools/__init__.py`
+- `tools/insights.py`: one-call analysis tools; `prompts.py`: MCP prompts
+- `tools/_common.py`: `compact()` is applied to every tool's dict/list output automatically;
+  `gather_limited()` for parallel requests; `wait_for_build()` for polling
 - `tests/test_tools.py`: end-to-end tests through `mcp.Client`, Jenkins mocked with `respx`
 
 ## Rules
 - Pick the decorator by effect: anything that changes Jenkins is write or destructive (read-only
   mode relies on it). Raise `JenkinsError` for expected failures so the model sees the message.
 - Bound outputs (`truncate`, limits), use `tree=` to fetch only needed fields, validate identifiers
-  that go into URLs or XML.
+  that go into URLs or XML. Fan out with `gather_limited`, never one request per item in a loop.
+  Cache only reads (`get_json(..., cache_ttl=...)`); any POST clears the cache.
 - Every new tool: test in `tests/test_tools.py` + row in the README tool tables (with ✏️/🛑).
 - **Secrets:** `.env.example` holds placeholders only; never commit `.env`. Review
   `git diff --staged` before committing; never use a blind `git add -A` when `.env*` files changed.

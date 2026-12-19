@@ -174,8 +174,9 @@ PLUGINS = {"plugins": [
 @respx.mock
 async def test_list_plugins_filters():
     respx.get(f"{J}/pluginManager/api/json").mock(return_value=httpx.Response(200, json=PLUGINS))
-    assert [p["shortName"] for p in await call("list_plugins", {"only_updates": True})] == ["git"]
-    assert [p["shortName"] for p in await call("list_plugins", {"query": "scm"})] == ["scm-api"]
+    assert await call("list_plugins", {"only_updates": True}) == [
+        {"name": "git", "version": "5.2", "flags": ["update-available"]}]
+    assert await call("list_plugins", {"query": "scm"}) == [{"name": "scm-api", "version": "1.0"}]
 
 
 @respx.mock
@@ -212,7 +213,7 @@ async def test_install_plugin_rejects_bad_name():
 
 @respx.mock
 async def test_plugin_install_status():
-    respx.get(f"{J}/updateCenter/api/json").mock(return_value=httpx.Response(200, json={
+    route = respx.get(f"{J}/updateCenter/api/json").mock(return_value=httpx.Response(200, json={
         "restartRequiredForCompletion": True,
         "jobs": [
             {"_class": "hudson.model.UpdateCenter$ConnectionCheckJob", "id": 1},
@@ -222,8 +223,8 @@ async def test_plugin_install_status():
     }))
     out = await call("get_plugin_install_status")
     assert out["restartRequiredForCompletion"] is True
-    assert out["jobs"] == [{"id": 2, "plugin": "git", "type": "InstallationJob",
-                            "status": "Success", "error": None}]
+    assert out["jobs"] == [{"id": 2, "plugin": "git", "type": "InstallationJob", "status": "Success"}]
+    assert "depth" not in route.calls.last.request.url.params  # tree= instead of the slow depth=1
 
 
 @respx.mock
@@ -247,7 +248,7 @@ async def test_pending_inputs():
     out = await call("get_pending_inputs", {"job": "p", "number": "9"})
     assert out[0]["id"] == "Deploy"
     assert out[0]["parameters"][0] == {"name": "VERSION", "type": "StringParameterDefinition",
-                                       "default": "1.0", "description": None}
+                                       "default": "1.0"}
 
 
 @respx.mock

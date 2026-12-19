@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import ssl
+import time
 from typing import Any
 from urllib.parse import quote
 
@@ -56,6 +58,7 @@ def build_ssl_verify(settings: Settings) -> ssl.SSLContext | bool:
 class JenkinsClient:
     def __init__(self, settings: Settings) -> None:
         self._base_url = settings.url.rstrip("/")
+        self._cache: dict[tuple, tuple[float, Any]] = {}
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
             auth=settings.auth,
@@ -63,6 +66,14 @@ class JenkinsClient:
             timeout=settings.timeout,
             follow_redirects=True,
         )
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    def path_from_url(self, url: str) -> str:
+        """Turn an absolute Jenkins URL (as returned by the API) into a request path."""
+        return "/" + url.removeprefix(self._base_url).lstrip("/")
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -99,13 +110,25 @@ class JenkinsClient:
     async def get(self, path: str, **kwargs: Any) -> httpx.Response:
         return await self._request("GET", path, **kwargs)
 
-    async def get_json(self, path: str, **params: Any) -> Any:
+    async def get_json(self, path: str, *, cache_ttl: float = 0, **params: Any) -> Any:
+        """GET <path>/api/json. With `cache_ttl` > 0, identical requests within that many seconds
+        are served from memory (the cache is cleared by any POST)."""
+        key = (path, tuple(sorted(params.items())))
+        if cache_ttl > 0:
+            hit = self._cache.get(key)
+            if hit and hit[0] > time.monotonic():
+                return copy.deepcopy(hit[1])
         resp = await self._request("GET", f"{path.rstrip('/')}/api/json", params=params or None)
-        return resp.json()
+        data = resp.json()
+        if cache_ttl > 0:
+            self._cache[key] = (time.monotonic() + cache_ttl, data)
+            return copy.deepcopy(data)
+        return data
 
     async def get_text(self, path: str, **params: Any) -> str:
         return (await self._request("GET", path, params=params or None)).text
 
     async def post(self, path: str, **kwargs: Any) -> httpx.Response:
+        self._cache.clear()  # anything may have changed
         # API-token auth does not need a CSRF crumb on Jenkins >= 2.96.
         return await self._request("POST", path, **kwargs)

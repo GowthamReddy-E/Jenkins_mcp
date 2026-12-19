@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from jenkins_mcp import __version__
 from jenkins_mcp.client import JenkinsClient
 from jenkins_mcp.config import Settings, get_settings
+from jenkins_mcp.prompts import register_prompts
 from jenkins_mcp.tools import register_all
 
 
@@ -34,12 +35,17 @@ def create_server(settings: Settings | None = None) -> MCPServer:
         instructions=(
             "Tools for a Jenkins server. Jobs inside folders are addressed with slash paths, "
             "e.g. 'team/backend/api'. Build numbers also accept aliases such as 'lastBuild', "
-            "'lastFailedBuild' and 'lastSuccessfulBuild'. To investigate a failure, start with "
-            "get_build, then get_test_report / get_pipeline_stages / get_stage_log / "
-            "search_build_log. Tools marked destructive (approving inputs, deleting jobs, "
-            "restarting Jenkins, ...) should be confirmed with the user first."
+            "'lastFailedBuild' and 'lastSuccessfulBuild'. Prefer the one-call insight tools: "
+            "analyze_build_failure for 'why did it fail?', compare_builds for 'what changed?', "
+            "list_failing_jobs for 'what is broken?', wait_for_build (or trigger_build with "
+            "wait=true) to get a build's result. Use the detailed tools only to dig deeper. "
+            "Tools marked destructive (approving inputs, deleting jobs, restarting Jenkins, ...) "
+            "should be confirmed with the user first."
         ),
         lifespan=lifespan,
     )
-    register_all(mcp, read_only=settings.read_only, toolsets=settings.toolset_list)
+    toolsets = settings.toolset_list
+    register_all(mcp, read_only=settings.read_only, toolsets=toolsets)
+    if not toolsets or "insights" in toolsets:  # the prompts rely on the insight tools
+        register_prompts(mcp)
     return mcp

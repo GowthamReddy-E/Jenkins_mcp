@@ -29,6 +29,9 @@ tools. Code: `src/jenkins_mcp/`. Tests: `tests/`. Default branch: `jenkins-mcp-m
   (tool tables, ✏️/🛑 markers, env vars) and `.env.example` when settings change.
 - Python 3.10 compatible (CI runs 3.10–3.12): no 3.11+/3.12+ only syntax; no `"` reused inside f-strings.
 - Async all the way: no blocking `requests`/`time.sleep` in tools; use the shared `JenkinsClient`.
+  Independent requests must run via `gather_limited` (not sequential awaits in a loop).
+- Don't hand-strip `_class`/nulls/URLs: `compact()` does it for every tool. Don't cache anything
+  that a write tool can change without going through `client.post` (which clears the cache).
 - `ruff` rules pass (line length 100).
 
 ## PR conventions

@@ -4,8 +4,8 @@ import re
 
 from mcp.server.mcpserver import Context
 
-from jenkins_mcp.client import JenkinsError, job_path
-from jenkins_mcp.tools._common import Registrar, jenkins_from, truncate
+from jenkins_mcp.client import JenkinsClient, JenkinsError, job_path
+from jenkins_mcp.tools._common import Registrar, jenkins_from, truncate, wait_for_build
 
 JOB_FIELDS = "name,fullName,url,color,_class"
 
@@ -16,6 +16,19 @@ def _nested_tree(depth: int) -> str:
     for _ in range(depth):
         tree = f"{JOB_FIELDS},jobs[{tree}]"
     return f"jobs[{tree}]"
+
+
+TREE_CACHE_SECONDS = 60
+
+
+async def job_tree(client: JenkinsClient, folder: str = "", max_depth: int = 4) -> list[dict]:
+    """All items under `folder` (flattened, `max_depth` folder levels), cached briefly because
+    walking a large Jenkins is the slowest read."""
+    data = await client.get_json(
+        job_path(folder) if folder else "/", cache_ttl=TREE_CACHE_SECONDS,
+        tree=_nested_tree(max(0, max_depth - 1)),
+    )
+    return _flatten(data.get("jobs", []))
 
 
 def _flatten(jobs: list[dict]) -> list[dict]:
@@ -67,9 +80,9 @@ def register(t: Registrar) -> None:
         Searches up to `max_depth` folder levels. Returned `fullName` values can be passed
         directly to other tools.
         """
-        data = await jenkins_from(ctx).get_json("/", tree=_nested_tree(max(0, max_depth - 1)))
         q = query.lower()
-        hits = [j for j in _flatten(data.get("jobs", [])) if q in j.get("fullName", "").lower()]
+        hits = [j for j in await job_tree(jenkins_from(ctx), "", max_depth)
+                if q in j.get("fullName", "").lower()]
         return hits[:limit]
 
     @t.read
@@ -111,11 +124,14 @@ def register(t: Registrar) -> None:
         return truncate(await jenkins_from(ctx).get_text(f"{job_path(name)}/config.xml"), tail=False)
 
     @t.write
-    async def trigger_build(ctx: Context, name: str, parameters: dict[str, str] | None = None) -> dict:
-        """Trigger a build, optionally with parameters.
+    async def trigger_build(
+        ctx: Context, name: str, parameters: dict[str, str] | None = None,
+        wait: bool = False, timeout_seconds: int = 300,
+    ) -> dict:
+        """Trigger a build, optionally with parameters. Returns the queue item id.
 
-        Returns the queue item id; pass it to get_queue_item to find the build number
-        once the build starts.
+        With `wait=true` it also waits (up to `timeout_seconds`, max 900) for the build to
+        finish and returns its result; otherwise use wait_for_build or get_queue_item later.
         """
         client = jenkins_from(ctx)
         if parameters:
@@ -126,7 +142,10 @@ def register(t: Registrar) -> None:
         queue_id = None
         if "/queue/item/" in location:
             queue_id = int(location.rstrip("/").rsplit("/", 1)[-1])
-        return {"job": name, "queued": True, "queue_id": queue_id, "queue_url": location or None}
+        out = {"job": name, "queued": True, "queue_id": queue_id, "queue_url": location or None}
+        if wait and queue_id is not None:
+            out["outcome"] = await wait_for_build(ctx, queue_id=queue_id, timeout_seconds=timeout_seconds)
+        return out
 
     @t.write
     async def enable_job(ctx: Context, name: str) -> str:
