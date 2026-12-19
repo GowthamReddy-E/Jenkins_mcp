@@ -10,7 +10,7 @@ investigate failed builds (logs, tests, pipeline stages), approve pipeline input
 the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prompts**, and a
 **read-only mode** for production.
 
-> **Status:** v0.2.0 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
+> **Status:** v0.2.1 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
 > 2.516 controller; full automated test suite on Linux, macOS and Windows against a mocked Jenkins.
 
 ## Setup: two ways
@@ -65,7 +65,7 @@ claude mcp list        # jenkins: ... ✔ Connected
   "mcpServers": {
     "jenkins": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.0", "jenkins-mcp"],
+      "args": ["--from", "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.1", "jenkins-mcp"],
       "env": {
         "JENKINS_URL": "https://jenkins.example.com",
         "JENKINS_USERNAME": "your-username",
@@ -85,7 +85,7 @@ claude mcp list        # jenkins: ... ✔ Connected
 | Claude Code | `.mcp.json` in a project, or `claude mcp add-json jenkins '<the "jenkins" object>' --scope user` |
 
 - The first start downloads and builds the server (about 25 s); later starts use the cache.
-- `@v0.2.0` pins a release. To upgrade, change the tag (see [Releases](https://github.com/GowthamReddy-E/Jenkins_mcp/releases)).
+- `@v0.2.1` pins a release. To upgrade, change the tag (see [Releases](https://github.com/GowthamReddy-E/Jenkins_mcp/releases)).
 - Already cloned (Option A)? You can also use `"command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp"`
   with no `args`.
 - The file now contains your API token: keep it private and never commit it. For a shared
