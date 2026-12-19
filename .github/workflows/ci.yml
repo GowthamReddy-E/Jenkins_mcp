@@ -39,3 +39,36 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]" -c requirements-lock.txt
       - run: pytest
+
+  # Installs the server the way the README describes, on each OS, and starts it like an MCP client.
+  install-smoke:
+    name: install-smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: "Option A: clone + virtualenv"
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN=.venv/Scripts; EXE=.venv/Scripts/jenkins-mcp.exe; else BIN=.venv/bin; EXE=.venv/bin/jenkins-mcp; fi
+          "$BIN/pip" install -e . -c requirements-lock.txt
+          "$BIN/python" .github/scripts/smoke_stdio.py "$EXE"
+      - name: "Option A on Windows, as written in the README (PowerShell)"
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv .venv-ps; .venv-ps\Scripts\pip install -e . -c requirements-lock.txt
+          .venv-ps\Scripts\python .github\scripts\smoke_stdio.py "$PWD\.venv-ps\Scripts\jenkins-mcp.exe"
+      - name: "Option B: uvx, no virtualenv"
+        shell: bash
+        run: |
+          python -m pip install uv
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python; else PY=.venv/bin/python; fi
+          "$PY" .github/scripts/smoke_stdio.py uvx --from . jenkins-mcp

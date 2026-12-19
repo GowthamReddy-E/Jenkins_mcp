@@ -6,6 +6,8 @@ The animated walkthroughs in the main README are generated, not recorded:
 |------|-------|
 | `setup-clone-cli.svg` | Option A: clone, install, create token, `claude mcp add`, ask a question |
 | `setup-json-config.svg` | Option B: install uv, create token, paste the JSON config (`uvx`), restart and check |
+| `setup-linux.svg` | Linux: apt/dnf + uv install, Option A, Option B (Cursor / `.mcp.json`), company CA tip |
+| `setup-windows.svg` | Windows PowerShell: winget installs, Option A (`.venv\Scripts`, backticks), Option B (Claude Desktop / Cursor paths), `where.exe uvx` tip |
 | `setup-write-access.svg` | Turning on write access: precautions, register without read-only, approval prompt, audit log, undo |
 
 ```bash
