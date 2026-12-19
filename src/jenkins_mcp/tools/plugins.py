@@ -9,6 +9,31 @@ from jenkins_mcp.client import JenkinsError
 from jenkins_mcp.tools._common import Registrar, jenkins_from
 
 PLUGIN_FIELDS = "shortName,longName,version,active,enabled,hasUpdate,pinned,bundled,deleted"
+PLUGIN_DETAIL_FIELDS = f"{PLUGIN_FIELDS},url,requiredCoreVersion,dependencies[shortName,version,optional]"
+CACHE_SECONDS = 60
+
+
+async def _plugins(ctx: Context, details: bool = False) -> list[dict]:
+    """Installed plugins (cached briefly). `details` adds dependencies, which makes the request
+    noticeably slower on big instances, so listing does not ask for them."""
+    fields = PLUGIN_DETAIL_FIELDS if details else PLUGIN_FIELDS
+    data = await jenkins_from(ctx).get_json(
+        "/pluginManager", cache_ttl=CACHE_SECONDS, tree=f"plugins[{fields}]"
+    )
+    return data.get("plugins", [])
+
+
+def _summary(p: dict) -> dict:
+    """One line per plugin: id, version and only the flags that are not the default."""
+    flags = [f for f, on in (("update-available", p.get("hasUpdate")),
+                             ("disabled", p.get("enabled") is False),
+                             ("inactive", p.get("active") is False),
+                             ("pinned", p.get("pinned")), ("bundled", p.get("bundled")),
+                             ("uninstall-pending", p.get("deleted"))) if on]
+    out = {"name": p.get("shortName"), "version": p.get("version")}
+    if flags:
+        out["flags"] = flags
+    return out
 _NAME_RX = re.compile(r"^[A-Za-z0-9_.-]+$")
 _VERSION_RX = re.compile(r"^(latest|[A-Za-z0-9_.+-]+)$")
 
@@ -24,10 +49,10 @@ def register(t: Registrar) -> None:
     async def list_plugins(
         ctx: Context, only_updates: bool = False, query: str = ""
     ) -> list[dict]:
-        """List installed plugins with versions. Filter to plugins with available updates
-        (`only_updates`) or by a substring of the id/name (`query`). Usually needs admin."""
-        data = await jenkins_from(ctx).get_json("/pluginManager", tree=f"plugins[{PLUGIN_FIELDS}]")
-        plugins = data.get("plugins", [])
+        """List installed plugins: id, version, and flags such as 'update-available' or
+        'disabled'. Filter to plugins with available updates (`only_updates`) or by a substring
+        of the id/name (`query`). Use get_plugin for details. Usually needs admin."""
+        plugins = await _plugins(ctx)
         if only_updates:
             plugins = [p for p in plugins if p.get("hasUpdate")]
         if query:
@@ -36,19 +61,14 @@ def register(t: Registrar) -> None:
                 p for p in plugins
                 if q in p.get("shortName", "").lower() or q in (p.get("longName") or "").lower()
             ]
-        return sorted(plugins, key=lambda p: p.get("shortName", ""))
+        return [_summary(p) for p in sorted(plugins, key=lambda p: p.get("shortName", ""))]
 
     @t.read
     async def get_plugin(ctx: Context, name: str) -> dict:
         """Get one installed plugin's details: version, state, dependencies, required Jenkins
         version, and which installed plugins depend on it."""
         _check_name(name)
-        data = await jenkins_from(ctx).get_json(
-            "/pluginManager",
-            tree=f"plugins[{PLUGIN_FIELDS},url,requiredCoreVersion,"
-            "dependencies[shortName,version,optional]]",
-        )
-        plugins = data.get("plugins", [])
+        plugins = await _plugins(ctx, details=True)
         match = next((p for p in plugins if p.get("shortName") == name), None)
         if match is None:
             raise JenkinsError(f"Plugin '{name}' is not installed (or you lack admin permission).")
@@ -62,7 +82,10 @@ def register(t: Registrar) -> None:
     async def get_plugin_install_status(ctx: Context) -> dict:
         """Show progress of plugin installs/updates started by install_plugin, and whether
         Jenkins must restart to finish them."""
-        data = await jenkins_from(ctx).get_json("/updateCenter", depth=1)
+        data = await jenkins_from(ctx).get_json(
+            "/updateCenter",
+            tree="restartRequiredForCompletion,jobs[id,name,status[type],errorMessage,plugin[name]]",
+        )
         jobs = [
             {
                 "id": j.get("id"),

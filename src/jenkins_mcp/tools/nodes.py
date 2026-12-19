@@ -7,6 +7,13 @@ from mcp.server.mcpserver import Context
 from jenkins_mcp.tools._common import Registrar, jenkins_from
 
 
+def _labels_flat(node: dict) -> dict:
+    """assignedLabels [{name: x}, ...] -> labels [x, ...] (minus the node's own name)."""
+    labels = [lbl["name"] for lbl in node.pop("assignedLabels", []) if lbl.get("name")]
+    node["labels"] = [lbl for lbl in labels if lbl != node.get("displayName")]
+    return node
+
+
 def _node(name: str) -> str:
     return f"/computer/{quote(name, safe='()')}"
 
@@ -26,17 +33,17 @@ def register(t: Registrar) -> None:
         return {
             "busyExecutors": data.get("busyExecutors"),
             "totalExecutors": data.get("totalExecutors"),
-            "nodes": data.get("computer", []),
+            "nodes": [_labels_flat(n) for n in data.get("computer", [])],
         }
 
     @t.read
     async def get_node(ctx: Context, name: str) -> dict:
         """Get one node's details, including what each executor is currently building.
         The controller node is called '(built-in)' (or '(master)' on older Jenkins)."""
-        return await jenkins_from(ctx).get_json(
+        return _labels_flat(await jenkins_from(ctx).get_json(
             _node(name),
             tree=f"{NODE_FIELDS},executors[idle,progress,currentExecutable[url,fullDisplayName]]",
-        )
+        ))
 
     async def _temporarily_offline(ctx: Context, name: str) -> bool:
         data = await jenkins_from(ctx).get_json(_node(name), tree="temporarilyOffline")

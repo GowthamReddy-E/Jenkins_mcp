@@ -7,7 +7,8 @@
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets AI
 assistants (Claude Code, Claude Desktop, Cursor and others) work with **Jenkins**: find jobs,
 investigate failed builds (logs, tests, pipeline stages), approve pipeline inputs, check agents and
-the queue, manage plugins, and more. It offers **53 tools**, and a **read-only mode** for production.
+the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prompts**, and a
+**read-only mode** for production.
 
 > **Status:** v0.1.0. Tested against a live CloudBees CI 2.516 controller (read-only tools)
 > and with an automated test suite against a mocked Jenkins.
@@ -38,22 +39,33 @@ Then start a new Claude Code session and ask, for example: *"Why did the last bu
 ### Example questions
 
 - "Show the Jenkins version and list the top-level jobs."
+- "What's failing in the team folder?"
 - "Find jobs with 'deploy' in the name and show their last 5 results."
-- "Why did build #315 of ASA/Build/publish fail? Check the stages and search the log for errors."
+- "Why did build #315 of team/build/publish fail? And what changed since the last good build?"
 - "Which tests failed in the last build of team/api?"
+- "Trigger team/api with ENV=qa and tell me if it passes." *(needs full access)*
 - "Is any pipeline waiting for approval?" *(approving needs full access)*
 - "Which agents are offline, and how busy are the executors?"
 - "Which plugins have updates available?"
 
 ## Tools
 
-53 tools in 9 groups. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
+57 tools in 10 groups. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
 these annotations to ask for confirmation.
 
-- `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (28 read-only tools remain).
-- `JENKINS_TOOLSETS=jobs,builds,pipeline` loads only the groups you need, which keeps the tool list
-  small for the model. Groups: `jobs`, `builds`, `pipeline`, `queue`, `nodes`, `views`, `system`,
-  `plugins`, `credentials`.
+- `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (32 read-only tools remain).
+- `JENKINS_TOOLSETS` loads only what you need, which keeps the tool list small for the model:
+  presets `triage` (insights, jobs, builds, pipeline, queue), `ops` (insights, jobs, queue, nodes,
+  system, plugins), `all`; or groups `insights`, `jobs`, `builds`, `pipeline`, `queue`, `nodes`,
+  `views`, `system`, `plugins`, `credentials`. Mix them: `triage,nodes`.
+
+**Insights** (one call instead of many; start here)
+| Tool | Description |
+|------|-------------|
+| `analyze_build_failure` | "Why did it fail?": result, agent, causes, parameters, commits, failed stage with its error lines, failed tests, log tail |
+| `compare_builds` | "What changed?": last good vs. bad build, with parameter, agent and duration changes, commits in between, newly failing tests |
+| `list_failing_jobs` | "What's broken?": failing / unstable / aborted jobs across nested folders |
+| `wait_for_build` | Wait for a queued or running build to finish and return its result (with progress updates) |
 
 Not included on purpose: the Groovy script console. It gives full control of the Jenkins controller.
 
@@ -65,7 +77,7 @@ Not included on purpose: the Groovy script console. It gives full control of the
 | `get_job` | Job details, health, last builds, parameters |
 | `list_job_builds` | Recent builds with result and duration |
 | `get_job_config` | The job's `config.xml` |
-| `trigger_build` ✏️ | Trigger a build (with optional parameters); returns the queue id |
+| `trigger_build` ✏️ | Trigger a build (with optional parameters); returns the queue id. `wait=true` also waits for the result |
 | `enable_job` ✏️ | Enable a disabled job |
 | `disable_job` 🛑 | Disable a job |
 | `create_job` ✏️ | Create a job from `config.xml` (optionally in a folder) |
@@ -132,6 +144,30 @@ Branches and PRs of a multibranch job are listed with `list_jobs(folder="<multib
 
 Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept aliases like `lastBuild`, `lastFailedBuild` and `lastSuccessfulBuild`.
 
+### Prompts (slash commands)
+
+Ready-made workflows. In Claude Code, type `/` and pick them, e.g. `/mcp__jenkins__investigate_failure`.
+
+| Prompt | Arguments | What it does |
+|--------|-----------|--------------|
+| `investigate_failure` | `job`, `build` (default `lastBuild`) | Root cause, evidence, fix and confidence for a failed build |
+| `folder_health` | `folder` (optional) | Table of failing jobs with likely causes |
+| `jenkins_health` | – | Version, queue, offline agents, plugin updates, recommended actions |
+
+### Efficiency
+
+Responses are trimmed before they reach the model: `_class` becomes a short `type`, empty values are
+dropped, Jenkins URLs become relative paths, and plugin and node lists are condensed. Job trees and
+plugin lists are cached for 60 seconds (the cache is cleared by any change made through the server),
+and multi-request tools fetch in parallel (at most 8 requests at a time). Measured on a real
+CloudBees CI controller (read-only, median of 3 runs):
+
+| | Before | After |
+|---|---|---|
+| 15 typical tool calls: response size | 228 KB | **97 KB (−57%)** |
+| 15 typical tool calls: total time | 25.6 s | **18.2 s (−29%)** |
+| Claude Code answering "why did build X fail?" | 5 turns, 3 tool calls, 87k input tokens, 18 s | **3 turns, 1 tool call, 59k tokens (−32%), 12 s** |
+
 ## Requirements
 
 - Python **3.10+**. macOS ships 3.9 as `python3`; install a newer one with `brew install python@3.12`.
@@ -164,7 +200,7 @@ the directory the server is started from (copy `.env.example`).
 | `JENKINS_USERNAME` | ⚠️ | – | Jenkins username. Set together with the token, or omit both for anonymous |
 | `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token (not your password) |
 | `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (**recommended for production**) |
-| `JENKINS_TOOLSETS` | | all | Comma-separated tool groups to load, e.g. `jobs,builds,pipeline` |
+| `JENKINS_TOOLSETS` | | all | Tool groups and/or presets to load, e.g. `triage` or `jobs,builds` |
 | `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
 | `JENKINS_TIMEOUT` | | `30` | HTTP timeout in seconds |
@@ -282,13 +318,15 @@ Jenkins_mcp/
 │   ├── __main__.py          # entry point (`jenkins-mcp` command, stdio)
 │   ├── server.py            # create_server(): MCPServer, lifespan, instructions
 │   ├── config.py            # settings from JENKINS_* env vars / .env
-│   ├── client.py            # async Jenkins REST client, TLS, friendly errors
+│   ├── client.py            # async Jenkins REST client, TLS, cache, friendly errors
+│   ├── prompts.py           # MCP prompts (slash commands)
 │   └── tools/               # one module per toolset
-│       ├── _common.py       # Registrar (@t.read / @t.write / @t.destructive), helpers
+│       ├── _common.py       # Registrar, compact output, gather_limited, wait_for_build
+│       ├── insights.py      # one-call analysis tools
 │       ├── jobs.py          builds.py      pipeline.py
 │       ├── queue.py         nodes.py       views.py
 │       └── system.py        plugins.py     credentials.py
-├── tests/                   # test_client.py, test_config.py, test_tools.py
+├── tests/                   # test_client.py, test_config.py, test_tools.py, test_efficiency.py
 ├── .github/
 │   ├── workflows/ci.yml     # ruff + pytest on Python 3.10–3.12
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line

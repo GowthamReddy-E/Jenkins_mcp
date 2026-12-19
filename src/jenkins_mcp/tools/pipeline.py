@@ -6,14 +6,39 @@ import re
 
 from mcp.server.mcpserver import Context
 
-from jenkins_mcp.client import JenkinsError, job_path
-from jenkins_mcp.tools._common import MAX_TEXT_CHARS, Registrar, jenkins_from, truncate
+from jenkins_mcp.client import JenkinsClient, JenkinsError, job_path
+from jenkins_mcp.tools._common import (
+    MAX_TEXT_CHARS,
+    Registrar,
+    gather_limited,
+    jenkins_from,
+    truncate,
+)
 
 _ID_RX = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 def _strip_html(text: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", text or ""))
+
+
+async def stage_log_text(client: JenkinsClient, build: str, stage_id: str) -> tuple[dict, str]:
+    """Return (stage description, plain-text log of all its steps). Step logs are fetched in
+    parallel."""
+    if not _ID_RX.match(stage_id):
+        raise JenkinsError(f"Invalid stage id {stage_id!r}")
+    desc = (await client.get(f"{build}/execution/node/{stage_id}/wfapi/describe")).json()
+    nodes = desc.get("stageFlowNodes", [])[:50]
+    logs = await gather_limited(
+        client.get(f"{build}/execution/node/{n['id']}/wfapi/log") for n in nodes
+    )
+    parts = [f"Stage: {desc.get('name')} [{desc.get('status')}]"]
+    for node, resp in zip(nodes, logs, strict=True):
+        text = _strip_html(resp.json().get("text", "")).rstrip()
+        if text:
+            step = node.get("parameterDescription") or node.get("name")
+            parts.append(f"--- {step} [{node.get('status')}]\n{text}")
+    return desc, "\n".join(parts)
 
 
 def register(t: Registrar) -> None:
@@ -61,19 +86,8 @@ def register(t: Registrar) -> None:
     ) -> str:
         """Get the log of one Pipeline stage (stage ids come from get_pipeline_stages).
         Much smaller than the full console log when only one stage failed."""
-        if not _ID_RX.match(stage_id):
-            raise JenkinsError(f"Invalid stage id {stage_id!r}")
-        client = jenkins_from(ctx)
-        build = f"{job_path(job)}/{number}"
-        desc = (await client.get(f"{build}/execution/node/{stage_id}/wfapi/describe")).json()
-        parts = [f"Stage: {desc.get('name')} [{desc.get('status')}]"]
-        for node in desc.get("stageFlowNodes", [])[:50]:
-            log = (await client.get(f"{build}/execution/node/{node['id']}/wfapi/log")).json()
-            text = _strip_html(log.get("text", "")).rstrip()
-            if text:
-                step = node.get("parameterDescription") or node.get("name")
-                parts.append(f"--- {step} [{node.get('status')}]\n{text}")
-        return truncate("\n".join(parts), max_chars)
+        _, text = await stage_log_text(jenkins_from(ctx), f"{job_path(job)}/{number}", stage_id)
+        return truncate(text, max_chars)
 
     @t.write
     async def scan_multibranch(ctx: Context, name: str) -> str:

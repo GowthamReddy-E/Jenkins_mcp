@@ -22,8 +22,9 @@ class Settings(BaseSettings):
     # When true, tools that change Jenkins (trigger/stop builds, enable/disable jobs, ...)
     # are not registered at all. Recommended for production instances.
     read_only: bool = False
-    # Comma-separated tool groups to load, e.g. "jobs,builds,pipeline". Empty = all groups.
-    # Groups: jobs, builds, pipeline, queue, nodes, views, system, plugins, credentials
+    # Comma-separated tool groups and/or presets to load, e.g. "triage" or "jobs,builds".
+    # Empty = all. Groups: insights, jobs, builds, pipeline, queue, nodes, views, system,
+    # plugins, credentials. Presets: triage, ops, all.
     toolsets: str = ""
 
     @model_validator(mode="after")
@@ -32,12 +33,13 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Set both JENKINS_USERNAME and JENKINS_API_TOKEN, or neither (anonymous access)."
             )
-        from jenkins_mcp.tools import TOOLSETS  # local import: avoid import cycle
+        from jenkins_mcp.tools import PRESETS, TOOLSETS  # local import: avoid import cycle
 
         unknown = set(self.toolset_list) - set(TOOLSETS)
         if unknown:
             raise ValueError(
-                f"Unknown JENKINS_TOOLSETS {sorted(unknown)}; choose from {', '.join(TOOLSETS)}"
+                f"Unknown JENKINS_TOOLSETS {sorted(unknown)}; groups: {', '.join(TOOLSETS)}; "
+                f"presets: {', '.join(PRESETS)}"
             )
         if self.ca_bundle is not None and not self.ca_bundle.is_file():
             raise ValueError(f"JENKINS_CA_BUNDLE file not found: {self.ca_bundle}")
@@ -45,7 +47,10 @@ class Settings(BaseSettings):
 
     @property
     def toolset_list(self) -> list[str]:
-        return [x.strip().lower() for x in self.toolsets.split(",") if x.strip()]
+        """Selected tool groups with presets expanded (empty list = all groups)."""
+        from jenkins_mcp.tools import expand_toolsets  # local import: avoid import cycle
+
+        return expand_toolsets([x.strip().lower() for x in self.toolsets.split(",") if x.strip()])
 
     @property
     def auth(self) -> tuple[str, str] | None:
