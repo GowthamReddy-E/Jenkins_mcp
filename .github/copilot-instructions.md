@@ -14,6 +14,7 @@ tools. Code: `src/jenkins_mcp/`. Tests: `tests/`. Default branch: `jenkins-mcp-m
   `jenkins_mcp.client.JenkinsError`; other exceptions are hidden from the model as a generic error.
 - Logging, returning or echoing credentials or the `Authorization` header.
 - A Groovy script console / `scriptText` tool, or anything that runs arbitrary code on the controller.
+- Access tools that create/delete RBAC groups or change roles, or `access` leaving `OPT_IN`.
 - User input put into XML, URLs or paths without validation or escaping (job paths go through
   `job_path()`, plugin ids through `_check_name()`, XML attributes through `quoteattr`).
 - `verify=False` or TLS checks disabled by default (only via `JENKINS_VERIFY_SSL=false`).

@@ -7,10 +7,10 @@
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets AI
 assistants (Claude Code, Claude Desktop, Cursor and others) work with **Jenkins**: find jobs,
 investigate failed builds (logs, tests, pipeline stages), approve pipeline inputs, check agents and
-the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prompts**, and a
+the queue, manage plugins and RBAC group members, and more. It offers **61 tools**, **3 ready-made prompts**, and a
 **read-only mode** for production.
 
-> **Status:** v0.2.1 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
+> **Status:** v0.3.0 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
 > 2.516 controller; full automated test suite on Linux, macOS and Windows against a mocked Jenkins.
 
 ## Setup: two ways
@@ -65,7 +65,7 @@ claude mcp list        # jenkins: ... ✔ Connected
   "mcpServers": {
     "jenkins": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.1", "jenkins-mcp"],
+      "args": ["--from", "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.3.0", "jenkins-mcp"],
       "env": {
         "JENKINS_URL": "https://jenkins.example.com",
         "JENKINS_USERNAME": "your-username",
@@ -85,7 +85,7 @@ claude mcp list        # jenkins: ... ✔ Connected
 | Claude Code | `.mcp.json` in a project, or `claude mcp add-json jenkins '<the "jenkins" object>' --scope user` |
 
 - The first start downloads and builds the server (about 25 s); later starts use the cache.
-- `@v0.2.1` pins a release. To upgrade, change the tag (see [Releases](https://github.com/GowthamReddy-E/Jenkins_mcp/releases)).
+- `@v0.3.0` pins a release. To upgrade, change the tag (see [Releases](https://github.com/GowthamReddy-E/Jenkins_mcp/releases)).
 - Already cloned (Option A)? You can also use `"command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp"`
   with no `args`.
 - The file now contains your API token: keep it private and never commit it. For a shared
@@ -107,14 +107,14 @@ Then start a new session and ask, for example: *"Why did the last build of team/
 
 ## Tools
 
-57 tools in 10 groups. ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
+61 tools in 11 groups (57 loaded by default; `access` is opt-in). ✏️ marks tools that change Jenkins; 🛑 marks destructive ones. MCP clients use
 these annotations to ask for confirmation.
 
 - `JENKINS_READ_ONLY=true` hides every ✏️/🛑 tool (32 read-only tools remain).
 - `JENKINS_TOOLSETS` loads only what you need, which keeps the tool list small for the model:
   presets `triage` (insights, jobs, builds, pipeline, queue), `ops` (insights, jobs, queue, nodes,
   system, plugins), `all`; or groups `insights`, `jobs`, `builds`, `pipeline`, `queue`, `nodes`,
-  `views`, `system`, `plugins`, `credentials`. Mix them: `triage,nodes`.
+  `views`, `system`, `plugins`, `credentials`, and the opt-in `access`. Mix them: `triage,nodes`.
 
 **Insights** (one call instead of many; start here)
 | Tool | Description |
@@ -201,6 +201,19 @@ Branches and PRs of a multibranch job are listed with `list_jobs(folder="<multib
 
 Nested jobs use slash paths, e.g. `team/backend/api`. Build numbers accept aliases like `lastBuild`, `lastFailedBuild` and `lastSuccessfulBuild`.
 
+**Access** (opt-in: load with `JENKINS_TOOLSETS=all,access`; needs CloudBees RBAC and group-management permission)
+| Tool | Description |
+|------|-------------|
+| `list_groups` | RBAC groups at the root or on a folder, with roles and members |
+| `get_group` | One group: roles, role assignments, users and directory groups |
+| `add_group_member` 🛑 | Add a Jenkins user ID or a directory group to an existing RBAC group (grants its roles) |
+| `remove_group_member` 🛑 | Remove a user or directory group from an RBAC group |
+
+Only membership of **existing** Jenkins RBAC groups changes; groups and roles are never created,
+deleted or re-assigned, and each change is verified by re-reading the group. Directory groups
+(LDAP / Active Directory, e.g. `CN=team,OU=Groups,...`) are managed in your company directory, not
+in Jenkins: this server can add them *as members* of a Jenkins group, but can't change them.
+
 ### Prompts (slash commands)
 
 Ready-made workflows. In Claude Code, type `/` and pick them, e.g. `/mcp__jenkins__investigate_failure`.
@@ -258,7 +271,7 @@ the directory the server is started from (copy `.env.example`).
 | `JENKINS_USERNAME` | ⚠️ | – | Jenkins username. Set together with the token, or omit both for anonymous |
 | `JENKINS_API_TOKEN` | ⚠️ | – | Jenkins API token (not your password) |
 | `JENKINS_READ_ONLY` | | `false` | Hide all tools that change Jenkins (**recommended for production**) |
-| `JENKINS_TOOLSETS` | | all | Tool groups and/or presets to load, e.g. `triage` or `jobs,builds` |
+| `JENKINS_TOOLSETS` | | all except `access` | Tool groups and/or presets to load, e.g. `triage` or `all,access` |
 | `JENKINS_AUDIT_LOG` | | `~/.jenkins-mcp/audit.jsonl` | Audit log of every tool call that changes Jenkins; `off` keeps it only in the server log |
 | `JENKINS_CA_BUNDLE` | | – | Extra CA certificate file (PEM), e.g. your company root CA |
 | `JENKINS_VERIFY_SSL` | | `true` | Set `false` to disable TLS verification (last resort) |
@@ -342,6 +355,8 @@ JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
   server log: time, tool, Jenkins URL, user, arguments (values of password/token/secret-like keys
   masked, long values such as `config_xml` stored only as length + hash), outcome and duration.
   For example, `tail -f ~/.jenkins-mcp/audit.jsonl` shows what Claude changed.
+- Access management is **opt-in** (`access` toolset) and limited to adding/removing members of existing
+  RBAC groups; every change is audited and verified.
 - `list_credentials` returns IDs and descriptions only; Jenkins never exposes secret values through
   the API. The Groovy script console is not available.
 - Secrets live in your MCP client config (e.g. `~/.claude.json`) or `.env`, never in the repo.
@@ -374,7 +389,8 @@ Jenkins_mcp/
 │       ├── insights.py      # one-call analysis tools
 │       ├── jobs.py          builds.py      pipeline.py
 │       ├── queue.py         nodes.py       views.py
-│       └── system.py        plugins.py     credentials.py
+│       ├── system.py        plugins.py     credentials.py
+│       └── access.py        # opt-in: RBAC group membership
 ├── tests/                   # client, config, tools, efficiency, audit, demo
 ├── .github/
 │   ├── workflows/ci.yml     # ruff + pytest: Linux 3.11–3.13, macOS, Windows

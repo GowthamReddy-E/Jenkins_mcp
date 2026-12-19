@@ -27,7 +27,8 @@ API as 57 tools plus 3 prompts. Default branch: `jenkins-mcp-main`.
 - Every new tool: test in `tests/test_tools.py` + row in the README tool tables (with ✏️/🛑).
 - **Secrets:** `.env.example` holds placeholders only; never commit `.env`. Review
   `git diff --staged` before committing; never use a blind `git add -A` when `.env*` files changed.
-- No Groovy script console tool.
+- No Groovy script console tool. `access` (RBAC membership) stays opt-in (`OPT_IN`) and only edits
+  members of existing groups.
 - Write/destructive tools are audited automatically (`audit.py`). Tests must never write to the real
   `~/.jenkins-mcp` (`tests/conftest.py` redirects `JENKINS_AUDIT_LOG`).
 - CI job `test` is bound to required checks `test (3.11|3.12|3.13)`: never rename it or add matrix

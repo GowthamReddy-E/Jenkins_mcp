@@ -3,6 +3,14 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-20
+
+### Added
+- **`access` toolset (opt-in)** for CloudBees RBAC groups: `list_groups`, `get_group`,
+  `add_group_member` 🛑, `remove_group_member` 🛑, at the root or on folders. Only membership of
+  existing groups changes; each change is verified by re-reading the group and is audited. Not loaded
+  by default or by the `all` preset; enable with `JENKINS_TOOLSETS=all,access`.
+
 ## [0.2.1] - 2026-12-19
 
 ### Fixed
@@ -50,6 +58,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 - Initial project structure and 7 basic tools (jobs, builds, queue). (#1)
 
+[0.3.0]: https://github.com/GowthamReddy-E/Jenkins_mcp/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/GowthamReddy-E/Jenkins_mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/GowthamReddy-E/Jenkins_mcp/compare/a07eb95...v0.2.0
 [0.1.0]: https://github.com/GowthamReddy-E/Jenkins_mcp/commit/a07eb95
