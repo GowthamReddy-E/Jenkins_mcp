@@ -3,11 +3,12 @@ name: PR title update
 # Sets the PR title to "<first line of PR description> --> <original title>".
 # Example: "Fixes: Gowtham --> feat: support public and internal Jenkins"
 #
-# pull_request_target is used so it also works for PRs from forks. It is safe here:
-# the workflow never checks out or runs PR code, it only reads the PR text through the API.
+# Uses the `pull_request` trigger. GitHub blocks `pull_request_target` on public repos by default.
+# For PRs from forks, GitHub gives the workflow a read-only token, so the title is
+# left unchanged there and a warning is logged.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened]
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
 
 permissions:
   pull-requests: write
@@ -41,10 +42,18 @@ jobs:
               core.info("Title already up to date.");
               return;
             }
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pr.number,
-              title: newTitle,
-            });
-            core.info(`Title updated: ${newTitle}`);
+            try {
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                title: newTitle,
+              });
+              core.info(`Title updated: ${newTitle}`);
+            } catch (err) {
+              if (err.status === 403) {
+                core.warning(`No permission to edit the title (likely a fork PR). Suggested title: ${newTitle}`);
+              } else {
+                throw err;
+              }
+            }
