@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2", "respx>=0.21,<1", "ruff>=0.5,<1"]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2", "respx>=0.23.1,<1", "ruff>=0.5,<1"]
 
 [project.scripts]
 jenkins-mcp = "jenkins_mcp.__main__:main"
