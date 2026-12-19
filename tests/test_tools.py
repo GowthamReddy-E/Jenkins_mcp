@@ -366,3 +366,32 @@ async def test_list_credentials_global_and_folder():
     assert (await call("list_credentials"))[0]["id"] == "github-token"
     assert (await call("list_credentials", {"folder": "team"}))[0]["id"] == "team-key"
     assert g.called and f.called
+
+
+@respx.mock
+async def test_get_job_falls_back_when_fields_blocked():
+    """CloudBees CI style: some job fields are rejected with HTTP 400."""
+    blocked = ("/job/a/api/json request with fields [color, firstBuild, healthReport, inQueue, "
+               "lastBuild, queueItem] is not supported")
+
+    def job_api(request):
+        tree = request.url.params["tree"]
+        if any(f in tree for f in ("color", "healthReport", "inQueue", "lastBuild[")):
+            return httpx.Response(400, text=blocked)
+        return httpx.Response(200, json={"name": "a", "lastCompletedBuild": {"number": 6}})
+
+    respx.get(f"{J}/job/a/api/json").mock(side_effect=job_api)
+    respx.get(f"{J}/job/a/lastBuild/api/json").mock(
+        return_value=httpx.Response(200, json={"number": 7, "url": f"{J}/job/a/7/"})
+    )
+    out = await call("get_job", {"name": "a"})
+    assert out["name"] == "a" and out["lastBuild"]["number"] == 7
+    assert out["unavailable_fields"] == ["color", "healthReport", "inQueue"]
+
+
+@respx.mock
+async def test_get_job_other_400_still_raises():
+    respx.get(f"{J}/job/a/api/json").mock(return_value=httpx.Response(400, text="bad"))
+    async with Client(server()) as c:
+        r = await c.call_tool("get_job", {"name": "a"})
+    assert r.is_error and "400" in r.content[0].text

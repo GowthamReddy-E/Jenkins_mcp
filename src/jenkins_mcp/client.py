@@ -20,6 +20,11 @@ class JenkinsError(ToolError):
     shown to the model. Other exceptions are reduced to a generic "Error executing tool".
     """
 
+    def __init__(self, message: str, *, status: int | None = None, body: str = "") -> None:
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
 
 def job_path(name: str) -> str:
     """Convert 'folder/sub/job' into Jenkins' '/job/folder/job/sub/job/job' URL path."""
@@ -85,7 +90,9 @@ class JenkinsClient:
                 404: " (job or build not found; nested jobs use 'folder/job')",
             }.get(resp.status_code, "")
             raise JenkinsError(
-                f"{method} {path} failed: {resp.status_code}{hint} {resp.text[:300]}"
+                f"{method} {path} failed: {resp.status_code}{hint} {resp.text[:300]}",
+                status=resp.status_code,
+                body=resp.text,
             )
         return resp
 

@@ -1,5 +1,7 @@
 """Job tools: browse, search, inspect, trigger, enable/disable."""
 
+import re
+
 from mcp.server.mcpserver import Context
 
 from jenkins_mcp.client import JenkinsError, job_path
@@ -37,6 +39,17 @@ def _check_new_name(name: str) -> str:
 
 _XML = {"Content-Type": "application/xml"}
 
+# Some Jenkins setups (e.g. CloudBees CI) reject expensive job fields with:
+# "... request with fields [color, healthReport, lastBuild, ...] is not supported"
+_BLOCKED_FIELDS_RX = re.compile(r"request with fields \[([^\]]*)\] is not supported")
+
+JOB_DETAIL_FIELDS = [
+    "name", "fullName", "url", "description", "buildable", "color", "inQueue",
+    "healthReport[description,score]", "lastBuild[number,url]", "lastCompletedBuild[number]",
+    "lastSuccessfulBuild[number]", "lastFailedBuild[number]", "lastStableBuild[number]",
+    "property[parameterDefinitions[name,type,description,defaultParameterValue[value],choices]]",
+]
+
 
 def register(t: Registrar) -> None:
     @t.read
@@ -62,14 +75,26 @@ def register(t: Registrar) -> None:
     @t.read
     async def get_job(ctx: Context, name: str) -> dict:
         """Get job details: description, health, last builds and build parameters."""
-        return await jenkins_from(ctx).get_json(
-            job_path(name),
-            tree="name,fullName,url,description,buildable,color,inQueue,"
-            "healthReport[description,score],"
-            "lastBuild[number,url],lastCompletedBuild[number],lastSuccessfulBuild[number],"
-            "lastFailedBuild[number],lastStableBuild[number],"
-            "property[parameterDefinitions[name,type,description,defaultParameterValue[value],choices]]",
+        client = jenkins_from(ctx)
+        path = job_path(name)
+        try:
+            return await client.get_json(path, tree=",".join(JOB_DETAIL_FIELDS))
+        except JenkinsError as e:
+            m = _BLOCKED_FIELDS_RX.search(e.body) if e.status == 400 else None
+            if not m:
+                raise
+            blocked = {f.strip() for f in m.group(1).split(",")}
+        fields = [f for f in JOB_DETAIL_FIELDS if f.split("[", 1)[0] not in blocked]
+        data = await client.get_json(path, tree=",".join(fields))
+        if "lastBuild" in blocked:  # the build endpoint itself is still allowed
+            try:
+                data["lastBuild"] = await client.get_json(f"{path}/lastBuild", tree="number,url")
+            except JenkinsError:
+                data["lastBuild"] = None
+        data["unavailable_fields"] = sorted(
+            {f.split("[", 1)[0] for f in JOB_DETAIL_FIELDS} & blocked - {"lastBuild"}
         )
+        return data
 
     @t.read
     async def list_job_builds(ctx: Context, name: str, limit: int = 10) -> list[dict]:
