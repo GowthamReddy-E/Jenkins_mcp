@@ -13,10 +13,21 @@ the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prom
 > **Status:** v0.2.0 ([changelog](CHANGELOG.md)). Read-only tools tested against a live CloudBees CI
 > 2.516 controller; full automated test suite on Linux, macOS and Windows against a mocked Jenkins.
 
-## Quick start
+## Setup: two ways
+
+Both run the server **locally** (your MCP client starts it). Pick one:
+
+| | **Option A: clone + `claude mcp add`** | **Option B: JSON config, no clone** |
+|---|---|---|
+| Install | `git clone` + virtualenv | nothing: `uvx` fetches a tagged release from GitHub |
+| Register | one `claude mcp add` command | paste a JSON block into the client's config file |
+| Clients | Claude Code | Claude Desktop, Cursor, Claude Code (`.mcp.json`), any MCP client |
+| Best for | contributors, hacking on the code | everyone else |
+
+### Option A: clone + `claude mcp add`
 
 <p align="center">
-  <img src="docs/demo/setup-demo.svg" alt="Animated walkthrough: install, create a Jenkins API token, claude mcp add, ask Claude why a build failed" width="900">
+  <img src="docs/demo/setup-clone-cli.svg" alt="Animated walkthrough: clone, install, create a Jenkins API token, claude mcp add, ask Claude why a build failed" width="900">
 </p>
 
 ```bash
@@ -38,7 +49,49 @@ claude mcp add jenkins --scope user \
 claude mcp list        # jenkins: ... ✔ Connected
 ```
 
-Then start a new Claude Code session and ask, for example: *"Why did the last build of team/api fail?"*
+### Option B: JSON config, no clone (`uvx`)
+
+<p align="center">
+  <img src="docs/demo/setup-json-config.svg" alt="Animated walkthrough: install uv, create a Jenkins API token, paste the JSON config, restart and check" width="900">
+</p>
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once (`brew install uv` on macOS).
+   It provides `uvx`, which downloads, caches and runs the server; Python 3.11+ is fetched
+   automatically if needed.
+2. Add this to your client's MCP config file, then fully restart the client:
+
+```json
+{
+  "mcpServers": {
+    "jenkins": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.0", "jenkins-mcp"],
+      "env": {
+        "JENKINS_URL": "https://jenkins.example.com",
+        "JENKINS_USERNAME": "your-username",
+        "JENKINS_API_TOKEN": "your-api-token",
+        "JENKINS_READ_ONLY": "true"
+      }
+    }
+  }
+}
+```
+
+| Client | Config file |
+|--------|-------------|
+| Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Cursor | `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project) |
+| Claude Code | `.mcp.json` in a project, or `claude mcp add-json jenkins '<the "jenkins" object>' --scope user` |
+
+- The first start downloads and builds the server (about 25 s); later starts use the cache.
+- `@v0.2.0` pins a release. To upgrade, change the tag (see [Releases](https://github.com/GowthamReddy-E/Jenkins_mcp/releases)).
+- Already cloned (Option A)? You can also use `"command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp"`
+  with no `args`.
+- The file now contains your API token: keep it private and never commit it. For a shared
+  `.mcp.json`, Claude Code expands variables, so you can write `"JENKINS_API_TOKEN": "${JENKINS_API_TOKEN}"`.
+
+Then start a new session and ask, for example: *"Why did the last build of team/api fail?"*
 
 ### Example questions
 
@@ -232,24 +285,8 @@ claude mcp add jenkins --scope user \
 
 ### Claude Desktop, Cursor and other clients
 
-Add to the client's MCP config. For Claude Desktop on macOS that's
-`~/Library/Application Support/Claude/claude_desktop_config.json`. Restart the app afterwards.
-
-```json
-{
-  "mcpServers": {
-    "jenkins": {
-      "command": "/absolute/path/to/Jenkins_mcp/.venv/bin/jenkins-mcp",
-      "env": {
-        "JENKINS_URL": "https://jenkins.example.com",
-        "JENKINS_USERNAME": "your-username",
-        "JENKINS_API_TOKEN": "your-api-token",
-        "JENKINS_READ_ONLY": "true"
-      }
-    }
-  }
-}
-```
+Use the JSON config from [Option B](#option-b-json-config-no-clone-uvx) (config file locations are
+listed there). Restart the app after editing the file.
 
 ### Multiple Jenkins instances
 
@@ -316,7 +353,7 @@ JENKINS_URL=... JENKINS_USERNAME=... JENKINS_API_TOKEN=... \
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install -e ".[dev]" -c requirements.lock   # same versions as CI
+.venv/bin/pip install -e ".[dev]" -c requirements-lock.txt   # same versions as CI
 .venv/bin/pytest          # tests: a real MCP client talks to the server; Jenkins is mocked with respx
 .venv/bin/ruff check .    # lint
 ```
@@ -345,9 +382,9 @@ Jenkins_mcp/
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
 │   ├── pull_request_template.md
 │   └── CODEOWNERS
-├── docs/demo/              # setup animation (setup-demo.svg) + its generator
+├── docs/demo/              # setup animations (clone + CLI, JSON config) + their generator
 ├── .env.example
-├── requirements.lock        # exact tested dependency versions (pip constraints)
+├── requirements-lock.txt        # exact tested dependency versions (pip constraints)
 ├── CHANGELOG.md  SECURITY.md
 └── pyproject.toml
 ```

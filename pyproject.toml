@@ -16,7 +16,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
-# Ranges stay compatible-but-bounded; exact tested versions live in requirements.lock (used by CI,
+# Ranges stay compatible-but-bounded; exact tested versions live in requirements-lock.txt (used by CI,
 # kept current by Dependabot). Major upgrades must go through a PR, since the MCP SDK has broken
 # its API between majors before.
 dependencies = [
