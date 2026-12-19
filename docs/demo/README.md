@@ -1,13 +1,19 @@
-# Setup demo
+# Setup demos
 
-`setup-demo.svg` is the animated walkthrough shown in the main README. It's generated, not recorded:
+The animated walkthroughs in the main README are generated, not recorded:
+
+| File | Shows |
+|------|-------|
+| `setup-clone-cli.svg` | Option A: clone, install, create token, `claude mcp add`, ask a question |
+| `setup-json-config.svg` | Option B: install uv, create token, paste the JSON config (`uvx`), restart and check |
 
 ```bash
-python docs/demo/make_setup_demo.py              # regenerate setup-demo.svg after editing SCENES
-python docs/demo/make_setup_demo.py --at 25 -o /tmp/frame.svg   # static frame, to check layout
+python docs/demo/make_setup_demo.py     # regenerate all demos after editing the scenes
+python docs/demo/make_setup_demo.py --demo setup-json-config --at 20 -o /tmp/frame.svg  # static frame
 ```
 
-`tests/test_demo.py` fails if the SVG is out of date with the script, so commit both together.
+`tests/test_demo.py` fails if an SVG is out of date with the script, or if the JSON demo's
+`@vX.Y.Z` tag doesn't match the package version (update it when releasing). Commit both together.
 It uses placeholder values only (`jenkins.example.com`, `your-api-token`): never put real
 hostnames, job names or tokens in it.
 

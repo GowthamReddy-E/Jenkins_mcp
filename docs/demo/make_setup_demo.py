@@ -1,8 +1,8 @@
-"""Generate docs/demo/setup-demo.svg: an animated terminal walkthrough of installing the server
-and adding it to Claude Code. Pure Python, no dependencies; rerun after changing SCENES.
+"""Generate the animated setup walkthroughs in docs/demo/ (one SVG per entry in DEMOS).
+Pure Python, no dependencies; rerun after changing the scenes.
 
-    python docs/demo/make_setup_demo.py            # writes the animated SVG
-    python docs/demo/make_setup_demo.py --at 12.5  # static frame at t=12.5s (for checking layout)
+    python docs/demo/make_setup_demo.py                                   # writes all demos
+    python docs/demo/make_setup_demo.py --demo setup-json-config --at 20 -o /tmp/f.svg  # static frame
 """
 
 from __future__ import annotations
@@ -17,14 +17,24 @@ CHAR_W = 8.6           # approx. width of one character; only used for the typin
 FONT_SIZE = 14
 TYPE_CPS = 38          # typing speed (chars/second)
 OUT_GAP = 0.35         # pause before each output line
+CODE_GAP = 0.12        # pause before each line of file content
 SCENE_HOLD = 3.2       # time a finished scene stays on screen
 
 COLORS = {"cmd": "#e6edf3", "prompt": "#3fb950", "out": "#8b949e", "ok": "#3fb950",
-          "note": "#d2a8ff", "tool": "#79c0ff", "warn": "#e3b341", "dim": "#6e7681"}
+          "note": "#d2a8ff", "tool": "#79c0ff", "warn": "#e3b341", "dim": "#6e7681",
+          "code": "#a5d6ff"}
 
 # Each scene: (title, [(kind, text), ...]). kind "cmd" is typed after a "$ " prompt; "ask" is typed
-# after "> "; everything else appears as output.
-SCENES = [
+# after "> "; everything else appears as output ("code" = file content).
+TOKEN_SCENE = ("2/4  Create a Jenkins API token", [
+    ("note", "# In Jenkins (browser):"),
+    ("note", "#   your user (top right)  ->  Security  ->  API Token  ->  Add new token"),
+    ("note", "#   name it e.g. 'claude-mcp'  ->  Generate  ->  copy the token"),
+    ("dim", ""),
+    ("warn", "# Keep it secret: never commit it. Put it only in your MCP client config."),
+])
+
+CLONE_SCENES = [
     ("1/4  Install (Python 3.11+)", [
         ("cmd", "git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git"),
         ("cmd", "cd Jenkins_mcp"),
@@ -32,13 +42,7 @@ SCENES = [
         ("cmd", ".venv/bin/pip install -e ."),
         ("ok", "Successfully installed jenkins-mcp-0.1.0"),
     ]),
-    ("2/4  Create a Jenkins API token", [
-        ("note", "# In Jenkins (browser):"),
-        ("note", "#   your user (top right)  ->  Security  ->  API Token  ->  Add new token"),
-        ("note", "#   name it e.g. 'claude-mcp'  ->  Generate  ->  copy the token"),
-        ("dim", ""),
-        ("warn", "# Keep it secret: never commit it. Put it only in your MCP client config."),
-    ]),
+    TOKEN_SCENE,
     ("3/4  Register with Claude Code", [
         ("cmd", "claude mcp add jenkins --scope user \\"),
         ("cont", "    -e JENKINS_URL=https://jenkins.example.com \\"),
@@ -63,20 +67,65 @@ SCENES = [
     ]),
 ]
 
+JSON_SCENES = [
+    ("1/4  Install uv once (runs the server without cloning)", [
+        ("cmd", "brew install uv"),
+        ("dim", "# Linux / Windows: see https://docs.astral.sh/uv/getting-started/installation/"),
+        ("cmd", "uvx --version"),
+        ("ok", "uvx 0.14.0"),
+    ]),
+    TOKEN_SCENE,
+    ("3/4  Paste this into your client's MCP config file", [
+        ("note", "# Claude Desktop (macOS): ~/Library/Application Support/Claude/claude_desktop_config.json"),
+        ("code", "{"),
+        ("code", '  "mcpServers": {'),
+        ("code", '    "jenkins": {'),
+        ("code", '      "command": "uvx",'),
+        ("code", '      "args": ["--from",'),
+        ("code", '               "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.2.0",'),
+        ("code", '               "jenkins-mcp"],'),
+        ("code", '      "env": {'),
+        ("code", '        "JENKINS_URL": "https://jenkins.example.com",'),
+        ("code", '        "JENKINS_USERNAME": "your-username",'),
+        ("code", '        "JENKINS_API_TOKEN": "your-api-token",'),
+        ("code", '        "JENKINS_READ_ONLY": "true"'),
+        ("code", "      }"),
+        ("code", "    }"),
+        ("code", "  }"),
+        ("code", "}"),
+    ]),
+    ("4/4  Restart the client and check", [
+        ("note", "# Save, then fully quit and reopen the app (Claude Desktop: Cmd+Q)."),
+        ("note", "# First start downloads the server (~25 s); later starts are instant."),
+        ("note", "# The same JSON works in Cursor (~/.cursor/mcp.json) and Claude Code (.mcp.json):"),
+        ("cmd", "claude mcp list"),
+        ("ok", "jenkins: uvx --from git+.../Jenkins_mcp.git@v0.2.0 jenkins-mcp - ✔ Connected"),
+        ("ask", "Why did the last build of team/api fail?"),
+        ("tool", "● jenkins - analyze_build_failure (job: \"team/api\")"),
+        ("cmd2", "Root cause: git fetch was rejected (\"Authentication failed\"); rotate the credential."),
+    ]),
+]
+
+# file stem -> (window title, scenes)
+DEMOS = {
+    "setup-clone-cli": ("Jenkins MCP: clone + claude mcp add", CLONE_SCENES),
+    "setup-json-config": ("Jenkins MCP: JSON config, no clone (uvx)", JSON_SCENES),
+}
+
 
 TYPED = ("cmd", "ask", "cont")
 
 
-def timeline() -> tuple[list[dict], float]:
+def timeline(scenes: list) -> tuple[list[dict], float]:
     """Compute start/end times of every line and scene."""
     items, t = [], 0.6
-    for si, (title, lines) in enumerate(SCENES):
+    for si, (title, lines) in enumerate(scenes):
         scene_start, y = t, TOP
         scene_items = [{"kind": "title", "text": title, "scene": si, "y": H - 22,
                         "start": scene_start, "type_end": scene_start}]
         for kind, text in lines:
             typed = kind in TYPED
-            start = t + (0.25 if typed else OUT_GAP)
+            start = t + (0.25 if typed else CODE_GAP if kind == "code" else OUT_GAP)
             dur = len(text) / TYPE_CPS if typed else 0
             scene_items.append({"kind": kind, "text": text, "scene": si, "y": y,
                                 "start": start, "type_end": start + dur})
@@ -114,8 +163,9 @@ def line_svg(it: dict, idx: int) -> tuple[str, str]:
     return clip, body
 
 
-def build(at: float | None = None) -> str:
-    items, total = timeline()
+def build(demo: str, at: float | None = None) -> str:
+    window_title, scenes = DEMOS[demo]
+    items, total = timeline(scenes)
     defs, bodies, css = [], [], []
 
     def p(seconds: float) -> str:  # time -> keyframe percentage of the loop
@@ -151,25 +201,32 @@ def build(at: float | None = None) -> str:
         f"font-size:{FONT_SIZE}px;white-space:pre}}"
         ".title{fill:#e6edf3;font-weight:600;font-size:15px}" + "".join(css)
     )
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="Animated walkthrough: install the Jenkins MCP server and add it to Claude Code">
-<title>Jenkins MCP setup: install, create API token, claude mcp add, ask a question</title>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="Animated walkthrough: {escape(window_title)}">
+<title>{escape(window_title)}: {escape(" / ".join(t for t, _ in scenes))}</title>
 <style>{style}</style>
 <defs>{"".join(defs)}</defs>
 <rect width="{W}" height="{H}" rx="10" fill="#0d1117"/>
 <rect width="{W}" height="36" rx="10" fill="#161b22"/><rect y="26" width="{W}" height="10" fill="#161b22"/>
 <circle cx="22" cy="18" r="6" fill="#ff5f57"/><circle cx="42" cy="18" r="6" fill="#febc2e"/><circle cx="62" cy="18" r="6" fill="#28c840"/>
-<text x="{W / 2}" y="23" text-anchor="middle" class="t" fill="#8b949e" style="font-size:13px">Jenkins MCP: setup in 4 steps</text>
+<text x="{W / 2}" y="23" text-anchor="middle" class="t" fill="#8b949e" style="font-size:13px">{escape(window_title)}</text>
 <rect x="0" y="{H - 44}" width="{W}" height="44" fill="#161b22"/><rect x="0" y="{H - 44}" width="{W}" height="1" fill="#30363d"/>
 {chr(10).join(bodies)}
 </svg>
 """
 
 
+def out_path(demo: str) -> Path:
+    return Path(__file__).with_name(f"{demo}.svg")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", choices=list(DEMOS), help="only this demo (default: all)")
     ap.add_argument("--at", type=float, help="write a static frame at this time (seconds)")
-    ap.add_argument("-o", "--out", default=str(Path(__file__).with_name("setup-demo.svg")))
+    ap.add_argument("-o", "--out", help="output file (with --demo)")
     a = ap.parse_args()
-    Path(a.out).write_text(build(a.at), encoding="utf-8")
-    items, total = timeline()
-    print(f"wrote {a.out} ({Path(a.out).stat().st_size} bytes, loop {total:.1f}s)")
+    for demo in [a.demo] if a.demo else DEMOS:
+        out = Path(a.out) if a.out and a.demo else out_path(demo)
+        out.write_text(build(demo, a.at), encoding="utf-8")
+        _, total = timeline(DEMOS[demo][1])
+        print(f"wrote {out} ({out.stat().st_size} bytes, loop {total:.1f}s)")
