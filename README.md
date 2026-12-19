@@ -55,7 +55,7 @@ fail?" in Claude Code 5 turns / 87k tokens / 18 s → **3 turns / 59k tokens / 1
 
 ## Setup
 
-**Requirements:** Python **3.11+** (macOS ships 3.9; `brew install python@3.12`), network access to Jenkins
+**Requirements** (macOS, Linux or Windows): Python **3.11+** (macOS ships 3.9; `brew install python@3.12`), network access to Jenkins
 (connect the VPN for internal servers), and a Jenkins **username + API token**: your user → **Security** →
 **API Token** → **Add new token** (older Jenkins: **Configure**). A public Jenkins with anonymous read needs no credentials.
 
@@ -88,7 +88,7 @@ claude mcp list        # jenkins: ... ✔ Connected
 
 <p align="center"><img src="docs/demo/setup-json-config.svg" alt="Animated walkthrough: install uv, create a Jenkins API token, paste the JSON config, restart and check" width="900"></p>
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once (`brew install uv`), add this to your
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once (`brew install uv`; [Linux and Windows](#linux-and-windows)), add this to your
 client's config file, and fully restart the client:
 
 ```json
@@ -121,6 +121,24 @@ client's config file, and fully restart the client:
 - **Several Jenkins instances:** add one entry per instance with a unique name (e.g. `jenkins-prod` read-only and
   `jenkins-dev` with write access), and mention the instance in your question.
 - **Debug:** `JENKINS_URL=… JENKINS_USERNAME=… JENKINS_API_TOKEN=… npx @modelcontextprotocol/inspector .venv/bin/jenkins-mcp`
+
+### Linux and Windows
+
+The steps are the same everywhere; only the commands and paths below differ. CI installs the server both ways on Ubuntu,
+macOS and Windows and starts it like an MCP client, so these instructions are tested.
+
+<p align="center"><img src="docs/demo/setup-linux.svg" alt="Animated walkthrough on Linux: install Python, git and uv; Option A with claude mcp add; Option B JSON config; check and ask" width="900"></p>
+<p align="center"><img src="docs/demo/setup-windows.svg" alt="Animated walkthrough on Windows PowerShell: winget install; Option A with claude mcp add; Option B JSON config; restart, check and ask" width="900"></p>
+
+| | Linux | Windows (PowerShell) |
+|---|---|---|
+| Install Python, git, uv | `sudo apt install -y python3.12 python3.12-venv git` (Fedora/RHEL: `sudo dnf install -y python3.12 git`), then `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `winget install -e --id Python.Python.3.12`, `Git.Git`, `astral-sh.uv`; then open a new PowerShell window |
+| Virtualenv (Option A) | `python3.12 -m venv .venv && .venv/bin/pip install -e .` | `py -3.12 -m venv .venv; .venv\Scripts\pip install -e .` |
+| Server command | `"$(pwd)/.venv/bin/jenkins-mcp"`; continue lines with `\` | `"$PWD\.venv\Scripts\jenkins-mcp.exe"`; continue lines with a backtick `` ` `` |
+| Config file (Option B) | Cursor `~/.cursor/mcp.json`; Claude Code `.mcp.json` | Claude Desktop `%APPDATA%\Claude\claude_desktop_config.json`; Cursor `%USERPROFILE%\.cursor\mcp.json` |
+| Company CA | `sudo cp ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates` | Windows certificate store (usually installed by IT) |
+| Audit log | `~/.jenkins-mcp/audit.jsonl` | `%USERPROFILE%\.jenkins-mcp\audit.jsonl` |
+| If it doesn't start | Older distro without Python 3.11+: `uv python install 3.12` | App can't find `uvx`: run `where.exe uvx` and use that full path as `"command"` (write `\\` in JSON) |
 
 ### Turning on write access (without read-only)
 
@@ -204,7 +222,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" -c requirements-lo
 **Layout:** `src/jenkins_mcp/` holds `server.py` (`create_server`), `config.py` (settings), `client.py` (async REST client,
 TLS, cache, errors), `prompts.py`, `audit.py`, and `tools/` (one module per toolset; `_common.py` provides the `Registrar`,
 compact output, parallel fetch and waiting). Also: `tests/`, `docs/demo/` (the setup videos and their generator),
-`.github/` (CI on Linux 3.11–3.13, macOS and Windows; Dependabot; PR template; PR-title workflow; CODEOWNERS),
+`.github/` (CI on Linux 3.11–3.13, macOS and Windows, plus install smoke tests on all three; Dependabot; PR template;
+PR-title workflow; CODEOWNERS),
 `requirements-lock.txt` (tested versions), `CHANGELOG.md`, `SECURITY.md`.
 
 **Adding a tool:** in `src/jenkins_mcp/tools/<name>.py`, write `register(t: Registrar)` and decorate each tool with `@t.read`,

@@ -147,15 +147,117 @@ WRITE_SCENES = [
     ]),
 ]
 
+LINUX_SCENES = [
+    ("1/4  Install Python 3.11+, git and uv (Linux)", [
+        ("cmd", "sudo apt install -y python3.12 python3.12-venv git"),
+        ("dim", "# Fedora / RHEL: sudo dnf install -y python3.12 git    older distros: uv python install 3.12"),
+        ("cmd", "curl -LsSf https://astral.sh/uv/install.sh | sh"),
+        ("cmd", "uvx --version"),
+        ("ok", "uvx 0.14.0"),
+    ]),
+    ("2/4  Option A: clone + claude mcp add", [
+        ("cmd", "git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git && cd Jenkins_mcp"),
+        ("cmd", "python3.12 -m venv .venv && .venv/bin/pip install -e ."),
+        ("cmd", "claude mcp add jenkins --scope user \\"),
+        ("cont", "    -e JENKINS_URL=https://jenkins.example.com \\"),
+        ("cont", "    -e JENKINS_USERNAME=your-username \\"),
+        ("cont", "    -e JENKINS_API_TOKEN=your-api-token \\"),
+        ("cont", "    -e JENKINS_READ_ONLY=true \\"),
+        ("cont", '    -- "$(pwd)/.venv/bin/jenkins-mcp"'),
+        ("out", "Added stdio MCP server jenkins to user config"),
+    ]),
+    ("3/4  Option B: JSON config, no clone (Cursor, Claude Code .mcp.json)", [
+        ("note", "# Cursor: ~/.cursor/mcp.json        Claude Code: .mcp.json in your project"),
+        ("code", "{"),
+        ("code", '  "mcpServers": {'),
+        ("code", '    "jenkins": {'),
+        ("code", '      "command": "uvx",'),
+        ("code", '      "args": ["--from",'),
+        ("code", '               "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.3.0",'),
+        ("code", '               "jenkins-mcp"],'),
+        ("code", '      "env": {'),
+        ("code", '        "JENKINS_URL": "https://jenkins.example.com",'),
+        ("code", '        "JENKINS_USERNAME": "your-username",'),
+        ("code", '        "JENKINS_API_TOKEN": "your-api-token",'),
+        ("code", '        "JENKINS_READ_ONLY": "true"'),
+        ("code", "      }"),
+        ("code", "    }"),
+        ("code", "  }"),
+        ("code", "}"),
+    ]),
+    ("4/4  Check it and ask a question", [
+        ("cmd", "claude mcp list"),
+        ("ok", "jenkins: ~/Jenkins_mcp/.venv/bin/jenkins-mcp - ✔ Connected"),
+        ("note", "# Internal Jenkins with a company CA? Add it to the system trust store once:"),
+        ("note", "#   sudo cp company-ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates"),
+        ("ask", "Why did the last build of team/api fail?"),
+        ("tool", "● jenkins - analyze_build_failure (job: \"team/api\")"),
+    ]),
+]
+
+WINDOWS_SCENES = [
+    ("1/4  Install Python 3.11+, git and uv (Windows, PowerShell)", [
+        ("ps", "winget install -e --id Python.Python.3.12"),
+        ("ps", "winget install -e --id Git.Git"),
+        ("ps", "winget install -e --id astral-sh.uv"),
+        ("dim", "# open a new PowerShell window so the new commands are on PATH"),
+        ("ps", "py -3.12 --version"),
+        ("ok", "Python 3.12.10"),
+    ]),
+    ("2/4  Option A: clone + claude mcp add", [
+        ("ps", "git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git; cd Jenkins_mcp"),
+        ("ps", "py -3.12 -m venv .venv; .venv\\Scripts\\pip install -e ."),
+        ("ps", "claude mcp add jenkins --scope user `"),
+        ("cont", "    -e JENKINS_URL=https://jenkins.example.com `"),
+        ("cont", "    -e JENKINS_USERNAME=your-username `"),
+        ("cont", "    -e JENKINS_API_TOKEN=your-api-token `"),
+        ("cont", "    -e JENKINS_READ_ONLY=true `"),
+        ("cont", '    -- "$PWD\\.venv\\Scripts\\jenkins-mcp.exe"'),
+        ("out", "Added stdio MCP server jenkins to user config"),
+    ]),
+    ("3/4  Option B: JSON config, no clone (Claude Desktop, Cursor)", [
+        ("note", "# Claude Desktop: %APPDATA%\\Claude\\claude_desktop_config.json"),
+        ("note", "# Cursor: %USERPROFILE%\\.cursor\\mcp.json"),
+        ("code", "{"),
+        ("code", '  "mcpServers": {'),
+        ("code", '    "jenkins": {'),
+        ("code", '      "command": "uvx",'),
+        ("code", '      "args": ["--from",'),
+        ("code", '               "git+https://github.com/GowthamReddy-E/Jenkins_mcp.git@v0.3.0",'),
+        ("code", '               "jenkins-mcp"],'),
+        ("code", '      "env": {'),
+        ("code", '        "JENKINS_URL": "https://jenkins.example.com",'),
+        ("code", '        "JENKINS_USERNAME": "your-username",'),
+        ("code", '        "JENKINS_API_TOKEN": "your-api-token",'),
+        ("code", '        "JENKINS_READ_ONLY": "true"'),
+        ("code", "      }"),
+        ("code", "    }"),
+        ("code", "  }"),
+        ("code", "}"),
+    ]),
+    ("4/4  Restart the app, check it and ask", [
+        ("note", "# Fully quit the app (tray icon -> Quit) and start it again."),
+        ("note", "# App can't find uvx? Run  where.exe uvx  and put that full path in \"command\" (use \\\\ in JSON)."),
+        ("ps", "claude mcp list"),
+        ("ok", "jenkins: ...\\.venv\\Scripts\\jenkins-mcp.exe - ✔ Connected"),
+        ("note", "# Audit log of changes: %USERPROFILE%\\.jenkins-mcp\\audit.jsonl"),
+        ("ask", "Why did the last build of team/api fail?"),
+        ("tool", "● jenkins - analyze_build_failure (job: \"team/api\")"),
+    ]),
+]
+
 # file stem -> (window title, scenes)
 DEMOS = {
     "setup-clone-cli": ("Jenkins MCP: clone + claude mcp add", CLONE_SCENES),
     "setup-json-config": ("Jenkins MCP: JSON config, no clone (uvx)", JSON_SCENES),
     "setup-write-access": ("Jenkins MCP: turning on write access (without read-only)", WRITE_SCENES),
+    "setup-linux": ("Jenkins MCP on Linux", LINUX_SCENES),
+    "setup-windows": ("Jenkins MCP on Windows (PowerShell)", WINDOWS_SCENES),
 }
 
 
-TYPED = ("cmd", "ask", "cont")
+TYPED = ("cmd", "ask", "cont", "ps")
+PROMPTS = {"cmd": "$ ", "ask": "> ", "ps": "PS> "}
 
 
 def timeline(scenes: list) -> tuple[list[dict], float]:
@@ -188,11 +290,11 @@ def line_svg(it: dict, idx: int) -> tuple[str, str]:
         body = (f'<text x="{W / 2}" y="{y}" text-anchor="middle" class="t title">'
                 f'{escape(text)}</text>')
         return "", body
-    prefix = {"cmd": "$ ", "ask": "> "}.get(kind, "")
-    color = COLORS.get({"cont": "cmd", "ask": "cmd", "cmd2": "cmd"}.get(kind, kind), COLORS["cmd"])
+    prefix = PROMPTS.get(kind, "")
+    color = COLORS.get({"cont": "cmd", "ask": "cmd", "cmd2": "cmd", "ps": "cmd"}.get(kind, kind), COLORS["cmd"])
     parts = []
     if prefix:
-        pc = COLORS["prompt"] if kind == "cmd" else COLORS["tool"]
+        pc = COLORS["prompt"] if kind in ("cmd", "ps") else COLORS["tool"]
         parts.append(f'<tspan fill="{pc}">{escape(prefix)}</tspan>')
     parts.append(f'<tspan fill="{color}">{escape(text)}</tspan>')
     if kind not in TYPED:  # output appears at once: no clip, so no font can ever cut it off
@@ -216,7 +318,7 @@ def build(demo: str, at: float | None = None) -> str:
     for i, it in enumerate(items):
         d, b = line_svg(it, i)
         typed = it["kind"] in TYPED
-        prefix_chars = 2 if it["kind"] in ("cmd", "ask") else 0
+        prefix_chars = len(PROMPTS.get(it["kind"], ""))
         full = (prefix_chars + len(it["text"])) * CHAR_W + 4  # end of typing (approx.)
         if at is not None:  # static frame
             if not (it["start"] <= at < it["end"]):
