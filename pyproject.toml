@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jenkins-mcp"
+version = "0.1.0"
+description = "An open-source Model Context Protocol (MCP) server for Jenkins"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Gowtham Reddy E" }]
+keywords = ["mcp", "jenkins", "ci", "llm", "ai", "model-context-protocol"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "mcp>=2.0,<3",
+    "httpx>=0.27",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.5"]
+
+[project.scripts]
+jenkins-mcp = "jenkins_mcp.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/GowthamReddy-E/Jenkins_mcp"
+Issues = "https://github.com/GowthamReddy-E/Jenkins_mcp/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jenkins_mcp"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
