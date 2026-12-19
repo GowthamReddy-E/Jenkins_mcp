@@ -1,18 +1,14 @@
-"""Tool modules. Each module exposes `register(mcp)`; add new ones to MODULES."""
+"""Tool modules. Each module exposes `register(t: Registrar)`; add new ones to MODULES."""
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import MCPServer
 
-from jenkins_mcp.client import JenkinsClient
-from jenkins_mcp.tools import builds, jobs, queue
+from jenkins_mcp.tools import builds, jobs, nodes, queue, system, views
+from jenkins_mcp.tools._common import Registrar
 
-MODULES = [jobs, builds, queue]
+MODULES = [jobs, builds, queue, nodes, views, system]
 
 
-def register_all(mcp: MCPServer) -> None:
+def register_all(mcp: MCPServer, read_only: bool = False) -> None:
+    t = Registrar(mcp, read_only)
     for module in MODULES:
-        module.register(mcp)
-
-
-def jenkins_from(ctx: Context) -> JenkinsClient:
-    """Fetch the shared JenkinsClient from the server lifespan context."""
-    return ctx.request_context.lifespan_context.jenkins
+        module.register(t)

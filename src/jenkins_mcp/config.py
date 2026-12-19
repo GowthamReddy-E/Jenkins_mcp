@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     verify_ssl: bool = True
     ca_bundle: Path | None = None  # optional extra PEM file, e.g. your company's root CA
     timeout: float = 30.0
+    # When true, tools that change Jenkins (trigger/stop builds, enable/disable jobs, ...)
+    # are not registered at all. Recommended for production instances.
+    read_only: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> "Settings":

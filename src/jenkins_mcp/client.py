@@ -8,12 +8,17 @@ from urllib.parse import quote
 
 import httpx
 import truststore
+from mcp.server.mcpserver.exceptions import ToolError
 
 from jenkins_mcp.config import Settings
 
 
-class JenkinsError(Exception):
-    """Raised when Jenkins returns an error response."""
+class JenkinsError(ToolError):
+    """Raised when Jenkins returns an error or cannot be reached.
+
+    Subclasses the SDK's ToolError so the message (with its VPN / TLS / auth hints) is
+    shown to the model. Other exceptions are reduced to a generic "Error executing tool".
+    """
 
 
 def job_path(name: str) -> str:
@@ -84,12 +89,15 @@ class JenkinsClient:
             )
         return resp
 
+    async def get(self, path: str, **kwargs: Any) -> httpx.Response:
+        return await self._request("GET", path, **kwargs)
+
     async def get_json(self, path: str, **params: Any) -> Any:
         resp = await self._request("GET", f"{path.rstrip('/')}/api/json", params=params or None)
         return resp.json()
 
-    async def get_text(self, path: str) -> str:
-        return (await self._request("GET", path)).text
+    async def get_text(self, path: str, **params: Any) -> str:
+        return (await self._request("GET", path, params=params or None)).text
 
     async def post(self, path: str, **kwargs: Any) -> httpx.Response:
         # API-token auth does not need a CSRF crumb on Jenkins >= 2.96.
