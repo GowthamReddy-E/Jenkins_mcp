@@ -15,6 +15,10 @@ the queue, manage plugins, and more. It offers **57 tools**, **3 ready-made prom
 
 ## Quick start
 
+<p align="center">
+  <img src="docs/demo/setup-demo.svg" alt="Animated walkthrough: install, create a Jenkins API token, claude mcp add, ask Claude why a build failed" width="900">
+</p>
+
 ```bash
 # 1. Install (needs Python 3.10+; on macOS: brew install python@3.12)
 git clone https://github.com/GowthamReddy-E/Jenkins_mcp.git
@@ -326,12 +330,13 @@ Jenkins_mcp/
 │       ├── jobs.py          builds.py      pipeline.py
 │       ├── queue.py         nodes.py       views.py
 │       └── system.py        plugins.py     credentials.py
-├── tests/                   # test_client.py, test_config.py, test_tools.py, test_efficiency.py
+├── tests/                   # test_client.py, test_config.py, test_tools.py, test_efficiency.py, test_demo.py
 ├── .github/
 │   ├── workflows/ci.yml     # ruff + pytest on Python 3.10–3.12
 │   ├── workflows/pr-title.yml  # prefixes PR titles with the description's first line
 │   ├── pull_request_template.md
 │   └── CODEOWNERS
+├── docs/demo/              # setup animation (setup-demo.svg) + its generator
 ├── .env.example
 └── pyproject.toml
 ```
