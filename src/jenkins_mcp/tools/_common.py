@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 from mcp.server.mcpserver import Context, MCPServer
 from mcp_types import ToolAnnotations
 
+from jenkins_mcp.audit import AuditLog
 from jenkins_mcp.client import JenkinsClient, JenkinsError
 
 MAX_TEXT_CHARS = 20_000
@@ -87,6 +88,25 @@ def _compacting(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[An
     return wrapper
 
 
+def _audited(fn: Callable[..., Awaitable[Any]], audit: AuditLog) -> Callable[..., Awaitable[Any]]:
+    """Record every call (arguments, outcome, duration) of a tool that changes Jenkins."""
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> Any:
+        call_args = {k: v for k, v in kwargs.items() if not isinstance(v, Context)}
+        start = time.monotonic()
+        try:
+            result = await fn(*args, **kwargs)
+        except Exception as e:
+            audit.record(fn.__name__, call_args, outcome="error", error=str(e),
+                         duration_ms=round((time.monotonic() - start) * 1000))
+            raise
+        audit.record(fn.__name__, call_args, outcome="ok",
+                     duration_ms=round((time.monotonic() - start) * 1000))
+        return result
+
+    return wrapper
+
+
 # ---- concurrency / waiting --------------------------------------------------------------------
 
 async def gather_limited(
@@ -156,21 +176,24 @@ async def wait_for_build(
 
 class Registrar:
     """Registers tools with the right annotations and compact output; skips write tools in
-    read-only mode."""
+    read-only mode; audits every write/destructive call."""
 
-    def __init__(self, mcp: MCPServer, read_only: bool) -> None:
+    def __init__(self, mcp: MCPServer, read_only: bool, audit: AuditLog | None = None) -> None:
         self._mcp = mcp
         self._read_only = read_only
+        self._audit = audit
 
-    def _add(self, fn: Callable[..., Any], annotations: ToolAnnotations) -> Callable[..., Any]:
-        self._mcp.tool(annotations=annotations)(_compacting(fn))
+    def _add(self, fn: Callable[..., Any], annotations: ToolAnnotations,
+             audited: bool = False) -> Callable[..., Any]:
+        wrapped = _audited(fn, self._audit) if audited and self._audit else fn
+        self._mcp.tool(annotations=annotations)(_compacting(wrapped))
         return fn
 
     def read(self, fn: Callable[..., Any]) -> Callable[..., Any]:
         return self._add(fn, _READ)
 
     def write(self, fn: Callable[..., Any]) -> Callable[..., Any]:
-        return fn if self._read_only else self._add(fn, _WRITE)
+        return fn if self._read_only else self._add(fn, _WRITE, audited=True)
 
     def destructive(self, fn: Callable[..., Any]) -> Callable[..., Any]:
-        return fn if self._read_only else self._add(fn, _DESTRUCTIVE)
+        return fn if self._read_only else self._add(fn, _DESTRUCTIVE, audited=True)

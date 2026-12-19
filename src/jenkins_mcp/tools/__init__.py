@@ -2,6 +2,7 @@
 
 from mcp.server.mcpserver import MCPServer
 
+from jenkins_mcp.audit import AuditLog
 from jenkins_mcp.tools import (
     builds,
     credentials,
@@ -50,9 +51,10 @@ def expand_toolsets(names: list[str]) -> list[str]:
 
 
 def register_all(
-    mcp: MCPServer, read_only: bool = False, toolsets: list[str] | None = None
+    mcp: MCPServer, read_only: bool = False, toolsets: list[str] | None = None,
+    audit: AuditLog | None = None,
 ) -> None:
-    t = Registrar(mcp, read_only)
+    t = Registrar(mcp, read_only, audit)
     for name, module in TOOLSETS.items():
         if not toolsets or name in toolsets:
             module.register(t)

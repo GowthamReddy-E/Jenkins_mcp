@@ -17,7 +17,7 @@ def _generator():
 
 def test_demo_svg_is_up_to_date_and_valid():
     gen = _generator()
-    assert SVG.read_text(encoding="utf-8") == gen.build(), (
+    assert SVG.read_text(encoding="utf-8").replace("\r\n", "\n") == gen.build(), (
         "docs/demo/setup-demo.svg is stale: run `python docs/demo/make_setup_demo.py`"
     )
     root = ET.fromstring(gen.build())

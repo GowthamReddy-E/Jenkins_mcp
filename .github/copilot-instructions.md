@@ -1,6 +1,6 @@
 # Review instructions: Jenkins MCP server
 
-Python 3.10+ MCP server (official MCP SDK v2, `MCPServer`) that exposes the Jenkins REST API as
+Python 3.11+ MCP server (official MCP SDK v2, `MCPServer`) that exposes the Jenkins REST API as
 tools. Code: `src/jenkins_mcp/`. Tests: `tests/`. Default branch: `jenkins-mcp-main`.
 
 ## Block the PR (comment as must-fix) if you see
@@ -27,12 +27,15 @@ tools. Code: `src/jenkins_mcp/`. Tests: `tests/`. Default branch: `jenkins-mcp-m
   `color`, `healthReport`, `inQueue`, `lastBuild` on single-job requests; see `get_job` for the fallback.
 - Every new tool has a test in `tests/test_tools.py`, and behavior changes update `README.md`
   (tool tables, ✏️/🛑 markers, env vars) and `.env.example` when settings change.
-- Python 3.10 compatible (CI runs 3.10–3.12): no 3.11+/3.12+ only syntax; no `"` reused inside f-strings.
+- Python 3.11 compatible (CI runs 3.11–3.13): no 3.12+ only syntax; no `"` reused inside f-strings.
 - Async all the way: no blocking `requests`/`time.sleep` in tools; use the shared `JenkinsClient`.
   Independent requests must run via `gather_limited` (not sequential awaits in a loop).
 - Don't hand-strip `_class`/nulls/URLs: `compact()` does it for every tool. Don't cache anything
   that a write tool can change without going through `client.post` (which clears the cache).
 - `ruff` rules pass (line length 100).
+
+- `.github/workflows/ci.yml`: the `test` job's name/matrix is bound to required status checks;
+  renaming it blocks every PR. Dependency changes: update `pyproject.toml` ranges and `requirements.lock`.
 
 ## PR conventions
 - The description follows the template: Fixes / Description / Root Cause / Test Case / Reviewers.
