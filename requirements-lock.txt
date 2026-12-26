@@ -16,8 +16,8 @@ idna==3.22
 iniconfig==2.3.1
 jsonschema-specifications==2025.9.1
 jsonschema==4.26.0
-mcp-types==2.4.0
-mcp==2.4.0
+mcp-types==2.4.1
+mcp==2.4.1
 opentelemetry-api==1.46.2
 packaging==26.4
 pluggy==1.7.0
@@ -25,7 +25,7 @@ pycparser==3.12
 pydantic_core==2.50.5
 pydantic-settings==2.16.4
 pydantic==2.14.4
-Pygments==2.21.0
+Pygments==2.21.1
 PyJWT==2.15.1
 pytest-asyncio==1.5.0
 pytest==9.2.0
@@ -37,7 +37,7 @@ respx==0.23.1
 rpds-py==2026.9.1
 ruff==0.17.8
 sse-starlette==4.0.1
-starlette==1.11.1
+starlette==1.11.2
 truststore==0.10.5
 typing_extensions==4.16.0
 typing-inspection==0.4.5
